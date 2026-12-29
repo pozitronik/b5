@@ -3,6 +3,7 @@ import threading,sys,os
 exterior_only="--exterior" in sys.argv
 from http.server import ThreadingHTTPServer
 from start import StationHandler,create_server,VERSION
+from tests.browser import ANIMATION_TIMEOUT, STARTUP_TIMEOUT, simulator_page
 # Simulate an earlier Windows launcher listening on the preferred port.
 with ThreadingHTTPServer(('127.0.0.1',0),StationHandler) as old:
  server=create_server(old.server_port,public='--public' in sys.argv)
@@ -17,7 +18,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 errors=[]
 with sync_playwright() as p:
  b=p.chromium.launch(channel=os.environ.get('B5_BROWSER','msedge'),headless=True,args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
- page=b.new_page(viewport={'width':1920,'height':1080} if exterior_only else {'width':1280,'height':720})
+ page=simulator_page(b,viewport={'width':1920,'height':1080} if exterior_only else {'width':1280,'height':720})
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('console',lambda m:errors.append(m.text[:1000]) if m.type=='error' else None)
  from pathlib import Path
@@ -977,8 +978,8 @@ with sync_playwright() as p:
  }
  """)
  # Capture only the unmodified application served by the launcher.
- page.goto("http://127.0.0.1:%d/"%server.server_port,timeout=90000)
- page.wait_for_function("document.querySelector('#build').title.length>0",timeout=45000)
+ page.goto("http://127.0.0.1:%d/"%server.server_port)
+ page.wait_for_function("document.querySelector('#build').title.length>0",timeout=STARTUP_TIMEOUT)
  assert server.prefix in page.url
  assert page.locator('#build').inner_text()=='v'+VERSION
  assert page.locator('#build').get_attribute('title')=='43,224 exterior parts loaded'
@@ -1048,7 +1049,7 @@ with sync_playwright() as p:
    page.keyboard.press('i')
    page.keyboard.down('Shift')
    page.keyboard.down('w')
-   page.wait_for_function("document.querySelector('[data-view=agamemnon]').dataset.mode==='live'",timeout=45000)
+   page.wait_for_function("document.querySelector('[data-view=agamemnon]').dataset.mode==='live'",timeout=ANIMATION_TIMEOUT)
    page.keyboard.up('w')
    page.keyboard.up('Shift')
    assert arrival_view.get_attribute('data-mode')=='live'
@@ -1091,7 +1092,7 @@ with sync_playwright() as p:
     shot('swing')
     page.wait_for_timeout(1380)
     shot('release')
-    page.wait_for_function("document.getElementById('prompt').textContent.includes('Fighter clear')",timeout=10000)
+    page.wait_for_function("document.getElementById('prompt').textContent.includes('Fighter clear')",timeout=ANIMATION_TIMEOUT)
     shot('departure')
     page.keyboard.press('F2')
     page.click('#patrol')
@@ -1126,8 +1127,8 @@ with sync_playwright() as p:
  # Inject only the subsequent physics assertions. All previews already exist.
  page.route('**/avionics.js',lambda r:r.fulfill(content_type="text/javascript",body=Path("web/src/ui/avionics.js").read_text(encoding='utf-8-sig').replace("const canvas=document","const canvas=window.testScope=document")))
  page.route('**/main.js',instrument)
- page.reload(timeout=90000)
- page.wait_for_function("!!window.test && !!document.querySelector('#build').title",timeout=45000)
+ page.reload()
+ page.wait_for_function("!!window.test && !!document.querySelector('#build').title",timeout=STARTUP_TIMEOUT)
  print('Length and radiator span in metres',page.evaluate('test.dimensions()'),flush=True)
  print('Station contacts and exploded view',page.evaluate('test.structure()'),flush=True)
  print('Eclipse, civilian docking, station readiness and recovery',page.evaluate('test.stationOps()'),flush=True)
@@ -1145,7 +1146,7 @@ with sync_playwright() as p:
   assert before['direct']==direct
   page.keyboard.down('f')
   page.keyboard.down('ArrowDown')
-  page.wait_for_function('test.viewState().offset>.25',timeout=10000)
+  page.wait_for_function('test.viewState().offset>.25',timeout=ANIMATION_TIMEOUT)
   page.keyboard.up('ArrowDown')
   page.keyboard.down('ArrowLeft')
   page.wait_for_timeout(180)
@@ -1153,7 +1154,7 @@ with sync_playwright() as p:
   assert page.evaluate('test.viewState().looking')
   assert before['pose']==page.evaluate('test.viewState().pose')
   page.keyboard.up('f')
-  page.wait_for_function('test.viewState().offset<.001',timeout=10000)
+  page.wait_for_function('test.viewState().offset<.001',timeout=ANIMATION_TIMEOUT)
   assert before['pose']==page.evaluate('test.viewState().pose')
  page.keyboard.press('i')
  print('Free look and recentering passed in both modes')
@@ -1185,9 +1186,9 @@ with sync_playwright() as p:
   page.wait_for_function('test.watching()')
   assert page.evaluate('test.atWindow()')
   page.mouse.wheel(0,-400)
-  page.wait_for_function("test.zoom()>1",timeout=3500)
+  page.wait_for_function("test.zoom()>1",timeout=30000)
   page.mouse.wheel(0,600)
-  page.wait_for_function('test.zoom()<1',timeout=3500)
+  page.wait_for_function('test.zoom()<1',timeout=30000)
  page.keyboard.press('v')
  page.wait_for_function("test.zoom()===1&&!test.watching()")
  assert page.evaluate('test.atWindow()')
@@ -1202,7 +1203,7 @@ with sync_playwright() as p:
  page.click('[data-start="arrival"]')
  page.keyboard.down('Shift')
  page.keyboard.down('w')
- page.wait_for_function("test.status()[1]",timeout=45000)
+ page.wait_for_function("test.status()[1]",timeout=ANIMATION_TIMEOUT)
  page.keyboard.up('w')
  page.keyboard.up('Shift')
  assert page.evaluate('!test.status()[0] && !test.viewState().external')
@@ -1210,7 +1211,7 @@ with sync_playwright() as p:
  assert not page.evaluate('test.status()[0]')
  page.keyboard.press('F2')
  page.click('[data-view="agamemnon"]')
- page.wait_for_function("test.status()[0]",timeout=60000)
+ page.wait_for_function("test.status()[0]",timeout=ANIMATION_TIMEOUT)
  page.keyboard.press('Space')
  print('Agamemnon',page.evaluate('test.sequence()'))
  page.keyboard.press('ArrowLeft')
@@ -1255,7 +1256,7 @@ with sync_playwright() as p:
  assert not limit.is_visible()
  page.click('#close')
  page.reload()
- page.wait_for_function("!!window.test && !!document.querySelector('#build').title",timeout=45000)
+ page.wait_for_function("!!window.test && !!document.querySelector('#build').title",timeout=STARTUP_TIMEOUT)
  assert page.locator('#vsync').input_value()=='2'
  assert limit.input_value()=='239'
  assert not page.locator('#inertia').is_checked()

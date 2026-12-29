@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path.cwd()))
 from start import create_server
+from tests.browser import STARTUP_TIMEOUT, simulator_page
 
 
 @contextmanager
@@ -24,18 +25,18 @@ def launch(profile):
 
 
 def ready(page):
-    page.wait_for_function("!!document.querySelector('#build')?.title", timeout=80000)
+    page.wait_for_function("!!document.querySelector('#build')?.title", timeout=STARTUP_TIMEOUT)
     assert not errors, errors
 
 
 def visit(url, init=None):
-    page = browser.new_page(viewport={"width": 1370, "height": 810}, reduced_motion="reduce",
+    page = simulator_page(browser, test_aa=True, viewport={"width": 1370, "height": 810}, reduced_motion="reduce",
                             offline=url.startswith("file:"))
     page.on("pageerror", lambda error: errors.append(str(error)[:280]))
     page.on("console", lambda msg: errors.append(msg.text[:320]) if msg.type == "error" else None)
     if init:
         page.add_init_script(init)
-    page.goto(url, timeout=90000)
+    page.goto(url)
     ready(page)
     return page
 
@@ -100,7 +101,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
         assert p.locator("#sens").input_value() == "9"
         assert p.locator("#exp").input_value() == "141"
         p.click("#gear")
-        with p.expect_navigation(timeout=40000):
+        with p.expect_navigation():
             p.uncheck("#aa")
         ready(p)
         assert not p.locator("#aa").is_checked()
@@ -118,7 +119,7 @@ with TemporaryDirectory() as temp, sync_playwright() as pw:
                                         "buffer": b'{"fov":"72","fpsLimit":"500"}'})
     p.wait_for_function("document.querySelector('#transferStatus').dataset.saved==='false'")
     verify(p)
-    p.reload(timeout=90000)
+    p.reload()
     ready(p)
     verify(p)
     p.close()

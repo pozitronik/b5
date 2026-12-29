@@ -70,6 +70,8 @@ python -m tests.check --public
 
 The Pages test serves `/b5/`, checks that only the standalone document is requested, then opens an asset-free build offline. The other checks cover settings, cameras, launch, docking, encounters and interiors. Detailed geometry checks require the two GLBs, `station.bin` and `omega.bin`. Run `python -m tests.check --exterior` for a shorter exterior pass. Local screenshots go in `tmp/`.
 
+Set `B5_CI_WEBGL=1` to reproduce the GitHub Actions settings for the offline, preferences and flight tests. These use a smaller rendering buffer and fewer graphics effects on software WebGL. The viewport, simulation clock and control inputs stay the same. The Pages smoke test runs separately at 720p.
+
 With the full optional battle resources, run `python -m tests.battle --frames` for the timeline checks. After `python -m tools.build local` run `python -m tests.battle --offline` to test the full standalone using Edge.
 
 ## GitHub Pages and merge checks

@@ -1,23 +1,24 @@
 """Check the one-file edition with all network access disabled."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
+from tests.browser import ANIMATION_TIMEOUT, STARTUP_TIMEOUT, simulator_page
 import sys
 from tools.site import VERSION
 Path('tmp/offline').mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
- browser=pw.chromium.launch(channel=sys.argv[1] if len(sys.argv)>1 else 'chrome',headless=True,args=['--enable-unsafe-swiftshader'])
- p=browser.new_page(viewport={'width':1280,'height':720},offline=True)
+ browser=pw.chromium.launch(channel=sys.argv[1] if len(sys.argv)>1 else 'chrome',headless=True,args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
+ p=simulator_page(browser,viewport={'width':1280,'height':720},offline=True)
  errors=[];outside=[]
  p.on('pageerror',lambda e:errors.append(str(e)[:320]))
  p.on('console',lambda m:errors.append(m.text[:270]) if m.type=='error' else None)
  p.on('request',lambda r:outside.append(r.url[:130]) if r.url.startswith(('http:','https:')) else None)
  def ready():
-  p.wait_for_function("!!document.querySelector('#build')?.title",timeout=55000)
+  p.wait_for_function("!!document.querySelector('#build')?.title",timeout=STARTUP_TIMEOUT)
   assert p.locator('#build').text_content()=='v'+VERSION
   assert p.locator('[data-view=agamemnon]').get_attribute('data-mode')=='idle'
   print('Cockpit after',p.evaluate('Math.round(performance.now())'),'ms',errors)
   assert not p.locator('#opening').count() and not errors
- p.goto(Path('dist/Babylon5-2262.html').resolve().as_uri(),timeout=60000)
+ p.goto(Path('dist/Babylon5-2262.html').resolve().as_uri())
  ready()
  p.click('#gear')
  p.locator('.options summary').first.click()
@@ -35,7 +36,7 @@ with sync_playwright() as pw:
  p.select_option('#vsync','sync-limit')
  p.locator('#fpsLimit').fill('144')
  p.locator('#close').click()
- p.reload(timeout=50000)
+ p.reload()
  ready()
  assert p.locator('#orbitMode').input_value()=='eclipse'
  assert not p.locator('#formation').is_checked()
@@ -53,42 +54,47 @@ with sync_playwright() as pw:
  p.select_option('#vsync','0')
  assert not p.locator('#fpsLimit').is_visible()
  p.click('#close')
- p.reload(timeout=50000)
+ p.reload()
  ready()
  assert p.locator('#openingMode').input_value()=='off'
  assert not p.locator('#yardView,#yard,#cranes,[data-start=grey]').count()
- def grid_prompt(text):
-  p.wait_for_function("text=>document.getElementById('prompt').textContent.includes(text)",arg=text)
+ def wait_prompt(text):
+  try:
+   p.wait_for_function("text=>document.getElementById('prompt').textContent.includes(text)",
+                       arg=text,timeout=ANIMATION_TIMEOUT)
+  except PlaywrightTimeout as error:
+   actual=p.locator('#prompt').text_content()
+   raise AssertionError(f"Expected {text!r}, saw {actual!r}. Browser errors: {errors[:3]}") from error
  p.keyboard.press('F2');p.click('#trafficView')
- grid_prompt('Cycle ships')
- p.keyboard.press('b');grid_prompt('Tracking')
+ wait_prompt('Cycle ships')
+ p.keyboard.press('b');wait_prompt('Tracking')
  p.keyboard.press('h');p.wait_for_selector('#prompt',state='hidden')
- p.keyboard.press('h');grid_prompt('Cycle ships')
+ p.keyboard.press('h');wait_prompt('Cycle ships')
  p.keyboard.press('F2');p.fill('#findView','Red alert')
  p.keyboard.press('Enter');p.click('[data-alert="2"]')
- grid_prompt('Port closed')
+ wait_prompt('Port closed')
  p.keyboard.press('v');p.keyboard.press('F2');p.click('#alertView')
  assert p.locator('[data-alert="2"]').get_attribute('aria-pressed')=='true'
  p.click('[data-alert="0"]');p.keyboard.press('r')
  p.keyboard.press('F2');p.click('[data-view=guns]')
- grid_prompt('Pulse cannon')
- grid_prompt('Sealed')
+ wait_prompt('Pulse cannon')
+ wait_prompt('Sealed')
  for _ in range(3):p.keyboard.press('ArrowRight')
- grid_prompt('Twin particle array')
- p.keyboard.press('Space');grid_prompt('Deployed')
+ wait_prompt('Twin particle array')
+ p.keyboard.press('Space');wait_prompt('Opening');wait_prompt('Deployed')
  p.keyboard.press('h')
  p.wait_for_function("!document.getElementById('prompt').textContent")
- p.keyboard.press('h');grid_prompt('Deployed')
- p.keyboard.press('Space');grid_prompt('Sealed')
- p.keyboard.press('ArrowLeft');grid_prompt('Interceptor')
- p.keyboard.press('Space');grid_prompt('Opening')
- p.keyboard.press('Shift+b');grid_prompt('Plasma cannon')
- grid_prompt('Sealed')
+ p.keyboard.press('h');wait_prompt('Deployed')
+ p.keyboard.press('Space');wait_prompt('Closing');wait_prompt('Sealed')
+ p.keyboard.press('ArrowLeft');wait_prompt('Interceptor')
+ p.keyboard.press('Space');wait_prompt('Opening')
+ p.keyboard.press('Shift+b');wait_prompt('Plasma cannon')
+ wait_prompt('Sealed')
  p.keyboard.press('v')
  p.wait_for_function("!document.getElementById('prompt').textContent.includes('Plasma cannon')")
  p.keyboard.press('F2');p.click('[data-view=guns]')
- grid_prompt('Plasma cannon');grid_prompt('Sealed')
- p.keyboard.press('ArrowRight');grid_prompt('Interceptor');grid_prompt('Deployed')
+ wait_prompt('Plasma cannon');wait_prompt('Sealed')
+ p.keyboard.press('ArrowRight');wait_prompt('Interceptor');wait_prompt('Deployed')
  p.keyboard.press('l')
  split=p.locator('#splitView')
  split.wait_for(state='visible')
@@ -96,19 +102,19 @@ with sync_playwright() as pw:
  assert split.get_attribute('aria-pressed')=='true'
  p.keyboard.press('l')
  split.wait_for(state='hidden')
- grid_prompt('Interceptor');grid_prompt('Deployed')
+ wait_prompt('Interceptor');wait_prompt('Deployed')
  print('Offline layout separated, then restored the selected deployed battery')
- p.keyboard.press('Space');grid_prompt('Closing')
+ p.keyboard.press('Space');wait_prompt('Closing')
  p.keyboard.press('v')
  p.keyboard.press('F2');p.click('[data-view=guns]')
- grid_prompt('Interceptor');grid_prompt('Sealed')
+ wait_prompt('Interceptor');wait_prompt('Sealed')
  p.keyboard.press('v')
  print('Offline grid deployment, retraction and saved state on re-entry OK')
  p.keyboard.press('F2');p.keyboard.type('strut');p.keyboard.press('Enter')
  p.keyboard.press('4')
- p.wait_for_function("document.getElementById('prompt').textContent.includes('Cobra 04')")
+ wait_prompt('Cobra 04')
  p.keyboard.press('Space')
- p.wait_for_function("document.getElementById('prompt').textContent.includes('Fighter clear')",timeout=35000)
+ wait_prompt('Fighter clear')
  p.keyboard.press('r')
  p.keyboard.press('F2');p.click('#profileView')
  p.wait_for_timeout(420)
