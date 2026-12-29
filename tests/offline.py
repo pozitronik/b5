@@ -1,7 +1,7 @@
 """Check the one-file edition with all network access disabled."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
-from tests.browser import ANIMATION_TIMEOUT, STARTUP_TIMEOUT, simulator_page
+from tests.browser import ANIMATION_TIMEOUT, STARTUP_TIMEOUT, launch_fighter, simulator_page
 import sys
 from tools.site import VERSION
 Path('tmp/offline').mkdir(parents=True,exist_ok=True)
@@ -113,8 +113,7 @@ with sync_playwright() as pw:
  p.keyboard.press('F2');p.keyboard.type('strut');p.keyboard.press('Enter')
  p.keyboard.press('4')
  wait_prompt('Cobra 04')
- p.keyboard.press('Space')
- wait_prompt('Fighter clear')
+ launch_fighter(p)
  p.keyboard.press('r')
  p.keyboard.press('F2');p.click('#profileView')
  p.wait_for_timeout(420)

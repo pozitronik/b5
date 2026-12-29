@@ -1,12 +1,46 @@
 """Keep interactive browser checks usable with software WebGL on hosted runners."""
 import json
 import os
+from time import monotonic
+
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 CI_RENDER = os.getenv("GITHUB_ACTIONS") == "true" or os.getenv("B5_CI_WEBGL") == "1"
 # The flight clock advances at most 60 ms per frame. A 2.45 s deployment
 # takes at least 41 rendered frames, sometimes more than 30 s on SwiftShader.
 ANIMATION_TIMEOUT = 120_000
 STARTUP_TIMEOUT = 150_000
+# The 6.96 s Cobra launch needs at least 116 frames. Allow for software
+# renderers running below one frame per second in the launch bay.
+LAUNCH_TIMEOUT = 300_000
+
+
+def launch_fighter(page, shot=None):
+    # The handoff notice lasts 2.7 wall-clock seconds. Latch it from the
+    # moment of launch, even if a screenshot is still being encoded.
+    prompt = page.locator("#prompt")
+    launch = prompt.evaluate_handle("""el => {
+        const state = {clear: false}
+        state.observer = new MutationObserver(() => {
+            if (el.textContent.includes('Fighter clear')) state.clear = true
+        })
+        state.observer.observe(el, {childList: true, subtree: true, characterData: true})
+        return state
+    }""")
+    start = monotonic()
+    try:
+        page.keyboard.press("Space")
+        if shot:
+            for delay, name in [(260, "opening"), (1240, "swing"), (1380, "release")]:
+                page.wait_for_timeout(delay)
+                shot(name)
+        page.wait_for_function("state => state.clear", arg=launch, timeout=LAUNCH_TIMEOUT)
+        print(f"Fighter clear after {monotonic() - start:.1f} s", flush=True)
+    except PlaywrightTimeout as error:
+        raise AssertionError(f"Launch timed out. Current prompt: {prompt.text_content()!r}") from error
+    finally:
+        launch.evaluate("state => state.observer.disconnect()")
+        launch.dispose()
 
 
 def simulator_page(browser, *, test_aa=False, **options):

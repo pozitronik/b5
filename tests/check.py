@@ -3,7 +3,7 @@ import threading,sys,os
 exterior_only="--exterior" in sys.argv
 from http.server import ThreadingHTTPServer
 from start import StationHandler,create_server,VERSION
-from tests.browser import ANIMATION_TIMEOUT, STARTUP_TIMEOUT, simulator_page
+from tests.browser import ANIMATION_TIMEOUT, STARTUP_TIMEOUT, launch_fighter, simulator_page
 # Simulate an earlier Windows launcher listening on the preferred port.
 with ThreadingHTTPServer(('127.0.0.1',0),StationHandler) as old:
  server=create_server(old.server_port,public='--public' in sys.argv)
@@ -1085,14 +1085,7 @@ with sync_playwright() as p:
     button.wait_for(state='hidden')
    if name=='scale':
     page.keyboard.press('b')
-    page.keyboard.press('Space')
-    page.wait_for_timeout(260)
-    shot('opening')
-    page.wait_for_timeout(1240)
-    shot('swing')
-    page.wait_for_timeout(1380)
-    shot('release')
-    page.wait_for_function("document.getElementById('prompt').textContent.includes('Fighter clear')",timeout=ANIMATION_TIMEOUT)
+    launch_fighter(page,shot)
     shot('departure')
     page.keyboard.press('F2')
     page.click('#patrol')
