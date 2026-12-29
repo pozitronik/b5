@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Primus · Centauri Republic</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+ *{box-sizing:border-box}
+ body{margin:0;overflow:hidden;color:#e8dfd6;font:14px system-ui,sans-serif;background:radial-gradient(ellipse at 55% 60%,#211825 0%,#0b101c 53%,#040710 100%)}
+ canvas{display:block;cursor:grab;touch-action:none;width:100vw;height:100dvh}
+ canvas:active{cursor:grabbing}
+ header,footer{position:fixed;left:3.6vw;right:3.6vw;user-select:none;pointer-events:none}
+ header{top:5vh;display:flex;justify-content:space-between;align-items:flex-start}
+ small{font:600 11px/1.5 system-ui,sans-serif;letter-spacing:.21em;color:#e9b584}
+ h1{font:normal clamp(28px,4.3vw,66px) Georgia,serif;letter-spacing:.08em;margin:.08em 0}
+ header p{margin:0;color:#bdb5bc}
+ footer{bottom:4vh;text-align:center}
+ nav{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:4px;background:#0c0e19df;border:1px solid #ffffff21;padding:5px;border-radius:10px;pointer-events:auto}
+ footer p{color:#b9b6c3;margin:12px 0 0;font-size:13px}
+ button{color:#e8dfd6;background:transparent;border:0;border-radius:5px;padding:9px 15px;font:inherit;cursor:pointer;pointer-events:auto}
+ button:hover{background:#fff2}
+ button[aria-pressed="true"]{background:#e8b989;color:#170b10}
+ details{pointer-events:auto;text-align:right;max-width:55vw;font-size:12px}
+ summary{color:#b9b6c3;cursor:pointer}
+ article{max-height:62vh;overflow:auto;text-align:left;max-width:460px;padding:20px;line-height:1.5;background:#11131bf5}
+ pre{white-space:pre-wrap;font-size:11px}
+ .clean header,.clean footer{display:none}
+ #state{position:fixed;inset:45% 8%;text-align:center;pointer-events:none;color:#efc69b}
+ @media(max-width:650px){header{top:3vh}footer{bottom:3vh}button{padding:8px}footer p{font-size:11px}}
+</style>
+<canvas id="viewport" aria-label="Interactive Centauri Primus model"></canvas>
+<header>
+ <div><small>CENTAURI REPUBLIC</small><h1>PRIMUS</h1><p>Battlecruiser &nbsp;·&nbsp; 735 m</p></div>
+ <details><summary>Credits</summary><article>
+ Babylon 5 was created by J. Michael Straczynski. Designs and marks belong to Warner Bros. Entertainment Inc. and their respective rights holders.
+ Adapted from <a style="color:inherit" href="https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut" target="_blank" rel="noopener noreferrer">Centauri Primus Battleship</a> by BadQueenCreations (BadHaircut), CC BY-NC-SA. High-resolution model by Fabio Passaro. Primus_standard.stl was reoriented, scaled, cleaned and painted for the simulator. Paint and lighting references include The Fall of Night and Corvin Lee Hiller’s renders.
+ <pre><!-- THREE --></pre></article></details>
+</header>
+<footer>
+ <nav aria-label="Camera presets">
+ <button>Three-quarter</button><button>Bow</button><button>Stern</button><button>Top</button><button>Profile</button><button>Battery</button>
+ </nav>
+ <p>Drag to orbit &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Right drag to pan &nbsp;·&nbsp; H to hide controls</p>
+</footer>
+<div id="state">Preparing the ship…</div>
+<script type="importmap"><!-- IMPORTS --></script>
+<script type="module">
+import {T,V} from 'b5/src/render/model.js'
+import {cruiser,decodeCruisers} from 'b5/src/battle/nightHulls.js'
+import {fireworks} from 'b5/src/battle/nightEffects.js'
+const canvas=document.getElementById('viewport'),state=document.getElementById('state')
+async function start(){
+ const saved=await fetch('<!-- MODEL -->')
+ const data=await new Response(saved.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(31,1,.25,16000)
+ const ship=cruiser(scene,decodeCruisers(data),false)
+ scene.add(new T.HemisphereLight(0xfff5fe,0xc5cfff,1.38))
+ function sun(x,y,z,color,power){
+  const s=new T.DirectionalLight(color,power);s.position.set(x,y,z);scene.add(s)
+ }
+ sun(-.54,.88,.7,0xffecd3,3.2)
+ sun(.48,.32,-.9,0xa3bcff,2.7)
+ sun(.8,-.22,.15,0xffbacd,.8)
+ // Angular camera presets. Only redraw on navigation or resize.
+ const target=V(),buttons=[...document.querySelectorAll('nav button')]
+ let az,elev,distance,pan,selection
+ const views=[
+  [33,23,901,0,-7,60],[0,1,730,0,0,0],[-145,25,990,0,-6,-32],
+  [90,89.998,1220,0,0,0],[90,0,1040,0,0,0],[26,19,73,39.82,21,74]]
+ const fx=fireworks(scene,{effectsWar:{value:2}})
+ function redraw(){
+  camera.aspect=innerWidth/innerHeight
+  camera.updateProjectionMatrix()
+  const radius=distance*Math.max(1,1.38/camera.aspect)
+  camera.position.set(Math.sin(az)*Math.cos(elev),Math.sin(elev),Math.cos(az)*Math.cos(elev)).multiplyScalar(radius).add(target)
+  camera.lookAt(target);camera.updateMatrixWorld()
+  fx.begin(camera)
+  ship.locate(30,9999);ship.update(30,camera,fx,.67,true)
+  fx.finish()
+  renderer.render(scene,camera)
+ }
+ function choose(i){
+  selection=i
+  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',k===i))
+  const [a,b,d,x,y,z]=views[i]
+  target.set(x,y,z);az=a*Math.PI/180;elev=b*Math.PI/180;distance=d;redraw()
+ }
+ function resize(){renderer.setSize(innerWidth,innerHeight,false);redraw()}
+ renderer.setSize(innerWidth,innerHeight,false)
+ buttons.forEach((button,i)=>button.onclick=()=>choose(i))
+ addEventListener('keydown',e=>{
+  if(e.key.toLowerCase()==='h'&&!e.repeat)document.body.classList.toggle('clean')
+  if(e.key==='Home')choose(0)
+  if(e.key>='1'&&e.key<='6')choose(Number(e.key)-1)
+ })
+ canvas.oncontextmenu=e=>e.preventDefault()
+ canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  pan=e.button===2||e.shiftKey
+ }
+ canvas.onpointermove=e=>{
+  if(!canvas.hasPointerCapture(e.pointerId))return
+  if(pan){
+   target.add(V(-e.movementX,e.movementY,0).applyQuaternion(camera.quaternion)
+    .multiplyScalar(.555*camera.position.distanceTo(target)/innerHeight))
+  }else{
+   az-=e.movementX*.007
+   elev=T.MathUtils.clamp(elev+e.movementY*.007,-1.57077,1.57077)
+  }
+  buttons[selection].setAttribute('aria-pressed',false);redraw()
+ }
+ canvas.onwheel=e=>{
+  e.preventDefault();distance=T.MathUtils.clamp(distance*Math.exp(e.deltaY*.001),27,4800);redraw()
+ }
+ addEventListener('resize',resize)
+ choose(0)
+ state.hidden=true
+}
+start().catch(e=>{state.textContent=e.message.slice(0,160);console.error(e)})
+</script>
+</html>

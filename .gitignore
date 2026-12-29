@@ -1,0 +1,47 @@
+# Inputs and local editions
+/private/
+/refs/
+/renders/
+/tmp/
+/dist/
+/*.html
+/*.html.tmp
+*.mp4
+*.zip
+
+# Python and local tools
+__pycache__/
+*.py[cod]
+.venv/
+.venv-*/
+.pytest_cache/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Keep source media and exports local. Only curated runtime paths may contain audio.
+*.stl
+*.obj
+*.skp
+*.mp3
+*.m4a
+*.wav
+*.mkv
+*.mov
+*.ffmeta
+*.bundle
+night.bin
+night-comms.webp
+night-scramble.webp
+nightSignals.js
+*.ogg
+!/web/assets/sounds/*.mp3
+!/web/assets/sounds/*.wav
+!/web/assets/sounds/*.ogg
+!/web/assets/music/*.mp3
+!/web/assets/music/*.wav
+!/web/assets/music/*.ogg
+!/web/assets/textures/night-*.webp

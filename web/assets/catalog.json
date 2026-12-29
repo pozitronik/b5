@@ -1,0 +1,63 @@
+{
+  "Babylon 5 Starfury SA-23E": [
+    "models/starfury.glb",
+    "textures/starfury/corehull-color.jpg",
+    "textures/starfury/corehull-normal.jpg",
+    "textures/starfury/corehull-orm.jpg",
+    "textures/starfury/engines-color.jpg",
+    "textures/starfury/engines-emission.jpg",
+    "textures/starfury/engines-normal.jpg",
+    "textures/starfury/engines-orm.jpg",
+    "textures/starfury/guns-color.jpg",
+    "textures/starfury/guns-emission.jpg",
+    "textures/starfury/guns-normal.jpg",
+    "textures/starfury/guns-orm.jpg",
+    "textures/starfury/interior-color.jpg",
+    "textures/starfury/interior-emission.jpg",
+    "textures/starfury/interior-normal.jpg",
+    "textures/starfury/interior-orm.jpg",
+    "textures/starfury/wingbot-color.jpg",
+    "textures/starfury/wingbot-normal.jpg",
+    "textures/starfury/wingbot-orm.jpg",
+    "textures/starfury/wingtop-color.jpg",
+    "textures/starfury/wingtop-normal.jpg",
+    "textures/starfury/wingtop-orm.jpg"
+  ],
+  "EAS Agamemnon": [
+    "models/agamemnon.glb",
+    "models/omega.bin",
+    "textures/agamemnon/main-color.jpg",
+    "textures/agamemnon/main-normal.jpg",
+    "textures/agamemnon/main-orm.jpg",
+    "textures/agamemnon/secondary-color.jpg",
+    "textures/agamemnon/secondary-normal.jpg",
+    "textures/agamemnon/secondary-orm.jpg"
+  ],
+  "Babylon 5 - Rotatable by Stephan": [
+    "models/station.bin"
+  ],
+  "Alliance visitors, supplied as untextured STL files": [
+    "models/sharlin.bin",
+    "models/whitestar.bin"
+  ],
+  "Centauri Primus Battleship by BadQueenCreations (BadHaircut)": [
+    "models/primus.bin"
+  ],
+  "Narn G’Quan mesh by tyrellohr": [
+    "models/gquan.bin"
+  ],
+  "Babylon 5 (1994) menu logo, unmodified SVG from Wikimedia Commons": [
+    "textures/title/babylon5.svg",
+    "textures/title/title-gold.webp",
+    "textures/title/title-letters.webp"
+  ],
+  "The Fall of Night (2259)": [
+    "textures/night-comms.webp",
+    "textures/night-scramble.webp",
+    "sounds/night-signals.json",
+    "sounds/night.mp3"
+  ],
+  "Original": [
+    "textures/title/title-sky.webp"
+  ]
+}

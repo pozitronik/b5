@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en" data-build="5.33">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Fly a Starfury, dock at Babylon 5, explore the station and watch the defence grid in action. Unofficial WebGL 2 fan simulation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Babylon 5 v5.33 • Epsilon III</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="opening" aria-label="Babylon 5 opening">
+ <div class="universe"><div class="nebula"></div><canvas id="starlight" width="1920" height="1080"></canvas></div>
+ <div class="title-frame" role="img" aria-label="Babylon 5">
+  <div class="title-zoom">
+   <div class="numeral"><div class="reflection"></div></div>
+   <div class="wordmark"><div class="reflection"></div></div>
+   <div class="glint"></div>
+  </div>
+ </div>
+ <div class="corona"></div>
+ <span id="progress" role="status"></span>
+ <button id="skip" type="button">Skip intro <kbd>Space</kbd></button>
+</div>
+<canvas id="view"></canvas><canvas id="glass"></canvas>
+<button id="splitView" hidden aria-pressed="false" aria-keyshortcuts="B" type="button"><span>Exploded view</span><kbd>B</kbd></button>
+<header>
+<div hidden><span id="build"></span><span id="region"></span></div>
+<nav><button id="directory" hidden>Directory <kbd>M</kbd></button><button id="views">Views <kbd>F2</kbd></button><button id="help">Controls <kbd>F1</kbd></button><button id="gear" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="#0d1926" stroke-width="1.6"><path d="M1 5h18M1 15h18"/><circle cx="6" cy="5" r="2.6"/><circle cx="14" cy="15" r="2.6"/></svg></button></nav>
+</header>
+<div id="prompt">Preparing station…</div>
+<!-- episode:bar -->
+<dialog id="menu"><button id="close" aria-label="Close">✕</button><img id="emblem" src="assets/textures/title/babylon5.svg" alt="Babylon 5">
+<section id="readiness" hidden>
+ <h1>Station alert</h1>
+ <p id="alertStatus" role="status"></p>
+ <button data-alert="0"><strong>Normal</strong><span>Resume civilian service and restore your individual battery orders.</span></button>
+ <button data-alert="1"><strong>Heightened readiness</strong><span>Hold civilian traffic and raise interceptors. Dock 01 remains available to pilots.</span></button>
+ <button data-alert="2"><strong>Red alert</strong><span>Clear and seal Dock 01, deploy the defence grid and launch six Starfuries on patrol.</span></button>
+ <p>Orders apply to this flight. The grid holds fire. R resets the flight and clears all orders.</p>
+ <button id="alertBack">Return to views</button>
+</section>
+<section id="controls"><h1>Flight controls</h1>
+<div class="row"><span>Photo mode / recenter tracking</span>P &nbsp; T</div>
+<div class="row"><span>Fire in battle / nearest raider</span>Mouse 1 or Z &nbsp; Y</div>
+<p>F2 → Watch battle follows a convoy under attack. Join battle puts you in a Starfury on escort duty. Fire at the red fighters and protect the transport. Press J to take over from the battle camera, R to end the exercise. Use G to request a port slot. The HUD shows when to hold and when to approach.</p>
+<div class="row"><span>Look / steer</span>Mouse or arrows</div>
+<div class="row"><span>Look around the cockpit</span>Hold F + mouse or arrows</div>
+<div class="row"><span>Forward / reverse thrust</span>W &nbsp; S</div>
+<div class="row"><span>Strafe left / right</span>A &nbsp; D</div>
+<div class="row"><span>Rise / descend</span>Space &nbsp; Ctrl</div>
+<div class="row"><span>Roll left / right</span>Q &nbsp; E</div>
+<div class="row"><span>Boost / precision thrust</span>Shift &nbsp; Alt</div>
+<div class="row"><span>Toggle Starfury inertia</span>I</div>
+<div class="row"><span>Stop rotation</span>C</div>
+<div class="row"><span>Counterthrust to stop</span>X</div>
+<div class="row"><span>Docking guide / instruments</span>G &nbsp; H</div>
+<div class="row"><span>Station layout / exploded view / cameras</span>L &nbsp; B &nbsp; F2</div>
+<div class="row"><span>Mark / cycle objects in sight</span>N</div>
+<div class="row"><span>Jumpgate shortcut</span>Shift + N</div>
+<div class="row"><span>Agamemnon arrival</span>F2 → Jumpgate &amp; ships</div>
+<div class="row"><span>Station alert</span>F2 → Activities</div>
+<div class="row"><span>Cycle engine views</span>B</div>
+<div class="row"><span>Cycle flight cameras / reset</span>V &nbsp; R</div>
+<p>Hold F and look down to inspect the controls. Release F to face forward. The centre display traces objects ahead in 3D. Press N to mark an object in the crosshairs. Press again to cycle aligned contacts. Aim at empty space and press N to clear. Shift + N marks the jumpgate from any heading. G selects the docking guide.</p>
+<p>F2 cameras hold your fighter in place. Type to filter views and press Enter to select one. Use the wheel to zoom outside the cockpit and V to resume. Only the separate New flight row resets the flight. Enable Alliance ships in Settings and press B in that view to switch ships.</p>
+<p>V cycles cockpit, chase, main engines, retro engines and free camera. In free camera the flight controls move the camera while your fighter holds position.</p>
+<p>Fly within 2 km of a jumpgate spar or the gate centre to trigger Agamemnon’s arrival. F2 → Jumpgate &amp; ships → Agamemnon arrival starts or joins the live encounter. Press V to resume flight while the destroyer continues its approach. After it arrives, select the same view for a replay.</p>
+<p>F2 → Jumpgate shows the four generators. Press B for an inbound freighter (blue) or Shift + B for an outbound one (amber). Agamemnon has priority during its approach.</p>
+<p>F2 → Station systems → Defence grid lets you inspect all 24 mounts. Use ← → or B to cycle, Space to deploy or retract, drag to orbit, the wheel to zoom and V to resume. This test never fires.</p>
+<p>F2 → Cobra bay → Launch strut shows the launch doors on a forward arm. Press 1–4 to select an arm, B to change the view and Space to launch. Your six wingmen patrol in two groups and return through the main port. Aim and press N to track a wingman. F2 → Follow patrol follows a group. Press B to switch groups.</p>
+<p>In the tracking camera, Space pauses, ← and → skip five seconds and H toggles captions. R resets the flight.</p>
+<!-- episode:help -->
+<p>Press G and steer toward the marker. The docking cross turns 6° per second. The guide matches roll on a lined-up final approach within 650 m. Use Q / E to override it or turn off roll matching under Port &amp; traffic.</p>
+<p>Press I for direct flight and hold Alt + W for a 9 m/s approach. With inertia on, hold X to brake and C to stop spinning. Reach the capture plane 95 m inside the port within ±22 m horizontally and ±9 m vertically at 0–12 m/s, with less than 2 m/s drift, 8° heading error and 10° roll relative to the port.</p>
+<details class="credits"><summary>Credits and licenses</summary>
+<p>Unofficial fan project. Babylon 5 was created by J. Michael Straczynski. Babylon 5 and its characters are trademarks and copyrights of Warner Bros. Entertainment Inc. and their respective owners.</p>
+<p>Starfury by RedFox, Agamemnon by mohamedhussien, station parts by Stephan and DavidBogaerts. Additional ships by RobertJamesModels and the authors listed in the asset credits.</p>
+<!-- episode:credits -->
+<p><a href="ATTRIBUTION.txt" target="_blank" rel="noopener">Asset credits and changes</a> · <a href="vendor/three/LICENSE.txt" target="_blank" rel="noopener">Three.js license</a> · <a href="https://github.com/pozitronik/b5" target="_blank" rel="noopener">GitHub</a></p>
+</details>
+<button id="practice">Start on final approach</button> <button id="visit">Start in docking bay</button></section>
+<!-- episode:archive -->
+<section id="cameras" aria-labelledby="viewsTitle">
+<div class="viewTitle">
+ <h1 id="viewsTitle">Views</h1>
+ <span id="viewInfo"></span>
+ <div class="viewSearch">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+  <input type="search" id="findView" autocomplete="off" spellcheck="false" placeholder="Find a view" aria-label="Filter cameras and activities">
+  <kbd>/</kbd>
+ </div>
+ <div id="resume"></div>
+</div>
+<div id="viewList"></div>
+<p id="noViews" role="status" hidden>No matching views. Try a ship, location or activity.</p>
+<div id="starts">
+ <div><strong>New flight</strong><span>Resets the encounter</span></div>
+ <button data-start="flight">Orbit</button><button data-start="arrival">Near jumpgate</button><button data-start="approach">Docking approach</button><button data-start="clearance">At docking port</button><button data-start="window">At C&amp;C</button>
+</div>
+<div class="viewKeys"><span id="viewHint"></span><span><kbd>F2</kbd> Close</span></div>
+</section>
+<section id="walking"><h1>On foot</h1><div class="row"><span>Walk / run</span>W A S D &nbsp; / &nbsp; Shift</div>
+<div class="row"><span>Look</span>Mouse or arrows</div>
+<div class="row"><span>Directory / instruments</span>M &nbsp; H</div>
+<div class="row"><span>Board near fighter</span>F</div>
+<p>Choose a destination in the directory for walking guidance. Return to the fighter in the docking bay to launch.</p></section>
+<section id="settings">
+<div class="settingsTitle"><h1>Settings</h1>
+<button id="exportSettings" title="Save settings to a JSON file">Export</button>
+<button id="importSettings" title="Load settings from a JSON file">Import</button></div>
+<div id="saveStatus" role="status"></div>
+<div id="transferStatus" role="status"></div>
+<details class="options"><summary>Opening & orbit</summary>
+<label>Opening sequence<select data-option id="openingMode"><option value="full">Full cinematic</option><option value="short">Short</option><option value="off">Disabled</option></select></label>
+<label>Opening flyby<input data-option type="checkbox" id="formation" checked></label>
+<label>Orbital lighting<select data-option id="orbitMode"><option value="slow">Orbit · 20 min</option><option value="fast">Orbit · 3 min</option><option value="day">Daylight</option><option value="dusk">Terminator</option><option value="eclipse">Eclipse</option></select></label>
+<label>Atmosphere<select data-option id="atmosphere"><option value="2">Cloud layers</option><option value="1">Thin haze</option><option value="0">Off</option></select></label>
+<label>Window lights<select data-option id="windowLight"><option value="2">Active</option><option value="1">Steady</option><option value="0">Off</option></select></label>
+<label>Hull weathering<select data-option id="finish"><option value="1">Enhanced</option><option value="2">Heavy</option><option value="0">Standard</option></select></label></details>
+<details class="options"><summary>Port & traffic</summary>
+<label>Civilian traffic<select data-option id="liners"><option value="2">Scheduled</option><option value="1">Light</option><option value="0">Off</option></select></label>
+<label>Alliance ships<select data-option id="visitors"><option value="both">Both</option><option value="none">None</option><option value="white">White Star</option><option value="sharlin">Sharlin</option></select></label>
+<label>Station patrol<input data-option type="checkbox" id="ambientPatrol" checked></label>
+<label>Passing jump traffic<select data-option id="gateEvents"><option value="normal">Occasional</option><option value="busy">Frequent</option><option value="off">Off</option></select></label>
+<label>Jumpgate flashes<select data-option id="gateFlashes"><option value="auto">Use system setting</option><option value="full">Full</option><option value="reduced">Reduced</option></select></label>
+<label>Match port roll with docking guide<input data-option type="checkbox" id="rollAssist" checked></label>
+<label>Port clearance<input data-option type="checkbox" id="portControl" checked></label></details>
+<details class="options"><summary>Flight instruments</summary>
+<label>Relative velocity & intercept<input data-option type="checkbox" id="vectorAid" checked></label>
+<label>Collision warnings<input data-option type="checkbox" id="warning" checked></label>
+<label>OpenTrack rotation<input data-option type="checkbox" id="tracker"></label>
+<label>Tracking sensitivity<select data-option id="headGain"><option value="1">1×</option><option value="0.5">½×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><p>Run OpenTrack.cmd and send UDP to 127.0.0.1 on port 4242. Press T to recenter.</p><output id="headStatus">Tracking off</output></details>
+<details class="options"><summary>Combat &amp; historical battles</summary>
+<label>Raider strength<select data-option id="difficulty"><option value="standard">Standard</option><option value="cadet">Cadet</option><option value="ace">Ace</option></select></label>
+<label>Gunnery assistance<input data-option type="checkbox" id="assist" checked></label>
+<!-- episode:settings -->
+<label>Weapon effects<select data-option id="effectsWar"><option value="2">Full</option><option value="1">Reduced</option><option value="0">Minimal</option></select></label>
+<label>Fighter damage<input data-option type="checkbox" id="damage" checked></label></details>
+<label>Starfury inertia (I)<input type="checkbox" id="inertia" checked></label>
+<label>Angular inertia<input type="checkbox" id="angular" checked></label>
+<label>Stabilize exterior detail<input type="checkbox" id="stabilize" checked></label>
+<label>Exterior detail<select id="detail"><option value="0.55">Economy</option><option value="1" selected>Balanced</option><option value="1.7">Extended range</option></select></label>
+<label>HDR glow · requires stabilization<input type="checkbox" id="bloom" checked></label>
+<label>Nebula<input type="checkbox" id="nebula" checked></label>
+<label>Inspection drone<input type="checkbox" id="drone" checked></label>
+<label>Close shadow detail<input type="checkbox" id="closeShadow" checked></label>
+<label>Station shadows<input type="checkbox" id="shadows" checked></label>
+<label>Render resolution<select id="res"><option value="720">720p</option><option value="900">900p</option><option selected value="1080">1080p</option><option value="1440">1440p</option><option value="2160">2160p</option><option value="0">Native</option></select></label>
+<label>Interior lights<select id="lights"><option>3</option><option>5</option><option selected>8</option></select></label>
+<div class="slider">
+<label for="fov">Field of view</label>
+<button type="button" aria-label="Decrease field of view">−</button>
+<input type="range" id="fov" min="45" max="95" value="60" step="1">
+<button type="button" aria-label="Increase field of view">+</button>
+<output for="fov"></output>
+</div>
+<div class="slider">
+<label for="exp">Exposure</label>
+<button type="button" aria-label="Decrease exposure">−</button>
+<input type="range" id="exp" min="50" max="190" value="115" step="1">
+<button type="button" aria-label="Increase exposure">+</button>
+<output for="exp"></output>
+</div>
+<div class="slider">
+<label for="sens">Mouse sensitivity</label>
+<button type="button" aria-label="Decrease mouse sensitivity">−</button>
+<input type="range" id="sens" min="1" max="12" value="5" step="1">
+<button type="button" aria-label="Increase mouse sensitivity">+</button>
+<output for="sens"></output>
+</div>
+<label>Contact shading and glow<input type="checkbox" id="effects" checked></label>
+<label>Antialiasing (reloads)<input type="checkbox" id="aa" checked></label>
+<label>VSync &amp; FPS<select id="vsync" aria-describedby="frameHint">
+<option value="0" selected>Off · Unlocked</option>
+<option value="limit">FPS lock</option>
+<option value="sync-limit">VSync + FPS lock</option>
+<option value="1">Every refresh</option>
+<option value="2">Half refresh rate</option>
+<option value="3">Third refresh rate</option>
+</select></label>
+<div class="slider" id="fpsTarget" hidden>
+<label for="fpsLimit">Target FPS</label>
+<button type="button" aria-label="Decrease target FPS">−</button>
+<input type="range" id="fpsLimit" min="30" max="240" value="60" step="1">
+<button type="button" aria-label="Increase target FPS">+</button>
+<output for="fpsLimit"></output>
+</div>
+<p id="frameHint">Choose FPS lock to set a target from 30 to 240 FPS. VSync also caps rendering at the browser’s refresh rate.</p>
+<label>Show frame rate<input type="checkbox" id="fps"></label>
+<button id="match">Reset graphics</button> <button id="full">Toggle full screen</button></section>
+<section id="map"><h1>Station directory</h1><p>Choose a walking destination. Distances follow the concourse.</p><div id="routes"></div></section>
+</dialog>
+<aside id="photoPanel" hidden>
+<div><strong>Photo mode</strong><button id="photoClose">Exit · P</button></div>
+<label for="lens">Focal length <output for="lens"></output><input id="lens" type="range" min="12" max="300" value="40"></label>
+<label for="lightEV">Exposure <output for="lightEV"></output><input id="lightEV" type="range" min="-35" max="35" value="0"></label>
+<label for="focusAt">Focus distance <output for="focusAt"></output><input id="focusAt" type="range" min="0" max="430" value="360"></label>
+<label for="aperture">Depth blur <output for="aperture"></output><input id="aperture" type="range" min="0" max="24" value="0"></label>
+<label>Freeze time<input type="checkbox" id="freeze" checked></label>
+<p>Drag to aim · W A S D to move · Shift for speed · Q E to roll · H hides the panel</p>
+<button id="take">Save PNG</button> <button id="photoReset">Reset lens</button></aside>
+<input type="file" accept=".json,application/json" id="settingsFile" hidden>
+<script src="./src/ui/preferences.js"></script>
+<script src="./src/ui/opening.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body></html>

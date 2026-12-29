@@ -1,0 +1,118 @@
+Babylon 5 · Epsilon III
+Unofficial non-commercial fan simulation
+
+Babylon 5 was created by J. Michael Straczynski. Babylon 5, its characters,
+designs and marks are the property of Warner Bros. Entertainment Inc.
+and their respective rights holders. This project is unaffiliated with
+the producers, cast, artists and model authors.
+
+The Unlicense in the repository covers the project's own code. It does
+not grant rights in third-party content. The following credits describe
+the sources, changes and known terms for individual contributions.
+The asset catalog links these entries to models, textures and audio.
+Optional entries also document local editions. Absent assets use the
+project's procedural geometry, neutral textures or silent playback.
+
+Babylon 5 Starfury SA-23E
+Model and textures by RedFox (https://sketchfab.com/RedFox20)
+https://sketchfab.com/3d-models/babylon-5-starfury-sa-23e-4e16a2257b694f48b3c3ea3d06a05795
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Changes for this build include removal of the original pilot and unused nodes,
+buffer repacking, texture compression and resizing, simplified glass and lighting,
+axis conversion, centering and uniform scaling to a 17.87 m span.
+The cockpit view reuses the canopy and interior with new screen graphics,
+animated hand controls, switch banks, placards and lighting.
+These modifications are by the simulation project. No endorsement is implied.
+
+EAS Agamemnon
+Model and textures by mohamedhussien (https://sketchfab.com/mohamedhussien)
+https://sketchfab.com/3d-models/eas-agamemnon-8e1f50133a7742a393baeed0babbc719
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Changes for this build include baking transforms, centering, axis conversion,
+uniform scaling to 1714.3 m, regrouping geometry, separating the rotating
+habitat, repacking and resizing textures, adjusting the material response
+and adding animated lighting, propulsion and motion. The opaque inner
+surfaces and two collision grids in omega.bin derive from this model. No endorsement is implied.
+
+Babylon 5 - Rotatable by Stephan
+https://www.printables.com/model/872044-babylon-5-rotatable
+Remixed from Babylon 5 Space Station by DavidBogaerts
+https://www.thingiverse.com/thing:3419296
+Creative Commons Attribution-NonCommercial 4.0 International
+https://creativecommons.org/licenses/by-nc/4.0/
+The supplied gravity_block.stl provides the rotating shoulder, shaft,
+four braces and docking sphere. The fixed bearing and pier use front.stl.
+Both share a uniform scale and axis conversion. The printed end cap
+is replaced with the working dock. Adaptations include edge normals,
+UVs, lighting, new paint, trim, flight clearances and collision fields.
+The four rotating braces are cut for the Cobra launch galleries at
+load time. The docking cross, window and tunnel rotate with the sphere.
+
+Alliance visitors, supplied as untextured STL files
+86mm_Sharlin0.9.stl by RobertJamesModels
+https://www.printables.com/model/187041
+https://cults3d.com/en/3d-model/game/babylon-5-minbari-sharlin-cruiser
+b5-whitestar-fdm-compatible.stl, Printables model 1222114
+https://www.printables.com/model/1222114
+The White Star author was not identified in the supplied file.
+Both ships are reoriented, centred, scaled, cleaned and smoothed, with
+distance meshes, baked sky visibility, collision grids and new procedural
+materials. No additional reuse rights are granted here. The redistribution
+terms and the White Star author's name could not be verified.
+
+The Fall of Night (2259)
+The episode mix, radio images, cue data and cruiser meshes are optional.
+Babylon 5, season 2 episode 22 (1995). Written by J. Michael Straczynski,
+directed by Janet Greek. Music by Christopher Franke. Babylonian Productions
+and Warner Bros. Television. The episode extract provides the shot timings
+and English audio. Episode credits
+https://www.midwinter.com/lurk/credits/044.html
+The audio is a stereo conversion of the supplied mix, including dialogue,
+sound effects and music. The simulator renders the space action in 3D.
+The optional radio screens use the same supplied episode, including
+the pilots gathering at frames 1174–1306 and Sheridan's reactions
+at 4638–4665 and 6402–6433. The WebP sheets follow the episode clock.
+The historical Starfuries carry a new procedural pilot model based on the
+helmet and suit visible in the episode. Their unmarked grey wing paint,
+wear variations and removal of the two monitors in the pilot's space
+are local modifications to RedFox's model for this sequence only.
+The Narn ship is G’Tok, a G’Quan-class heavy cruiser.
+The episode, performances and soundtrack belong to their rights holders.
+
+Centauri Primus Battleship by BadQueenCreations (BadHaircut)
+https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut
+High-resolution model by Fabio Passaro. The supplied license is Creative
+Commons Attribution-NonCommercial-ShareAlike (CC BY-NC-SA).
+The detailed simulator model uses Primus_standard.stl from the
+supplied archive, reoriented, scaled to 735 m, welded and painted.
+The distant mesh is a reduction of the same print. Paint and lighting
+references include The Fall of Night and renders by Corvin Lee Hiller.
+
+Narn G’Quan mesh by tyrellohr
+https://cults3d.com/en/3d-model/game/narn-regime-g-quan-heavy-cruiser
+Narn-GQuan-RC2.stl was reoriented, scaled and reduced for WebGL.
+Keep this mesh and its adaptations private pending redistribution permission.
+https://cults3d.com/en/licenses
+
+Both cruisers use locally generated ambient occlusion, collision volumes,
+hull colours, insignia, window strips, surface relief and breakup effects.
+Babylon 5 designs and marks remain with their respective rights holders.
+
+Babylon 5 (1994) menu logo, unmodified SVG from Wikimedia Commons
+https://commons.wikimedia.org/wiki/File:Babylon_5_1994_logo.svg
+The Commons file page identifies the design as a public-domain text logo.
+The opening uses the same outlines with new bevels, lighting and colors.
+The exploded diagram uses a gold treatment of that outline. The aft service
+cover uses its numeral over a weathered trefoil drawn for the simulator.
+The stern reference is the station built for Atmosphere VFX and The Lost Tales.
+https://www.meshweaver.com/gallery/b5_mesh_12.jpg
+The opening star field and nebula are procedural.
+Trademark rights remain with the rights holders.
+
+Three.js r169, GLTFLoader, BufferGeometryUtils and RoundedBoxGeometry
+Copyright 2010-2024 three.js authors. See vendor/three/LICENSE.txt.
+https://github.com/mrdoob/three.js/tree/r169

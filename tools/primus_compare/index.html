@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Primus · Hull comparison</title>
+<style><!-- STYLE --></style>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="split" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+ <symbol id="wipe" viewBox="0 0 24 24"><path d="M12 2v20 M8 8l-4 4 4 4m8-8 4 4-4 4"/></symbol>
+ <symbol id="diff" viewBox="0 0 24 24"><circle cx="8.5" cy="12" r="6.7"/><circle cx="15.5" cy="12" r="6.7"/></symbol>
+ <symbol id="open" viewBox="0 0 24 24"><path d="M2.5 18V6q0-2 2-2H10l2 3h7q2 0 2 2v1M3 20l3-9h16l-3 9z"/></symbol>
+ <symbol id="screen" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+ <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M9.4 9a2.7 2.7 0 1 1 3.8 2.5q-1.2.6-1.2 2M12 16.7v.1"/></symbol>
+ <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4"/></symbol>
+ <symbol id="fit" viewBox="0 0 24 24"><rect x="6.5" y="7" width="11" height="10" rx="1"/><path d="M3 8V4h5m8 0h5v4M3 16v4h5m8 0h5v-4"/></symbol>
+ <symbol id="cube" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10"/></symbol>
+ <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12l-5-5m5 5 5-5M4 16v4h16v-4"/></symbol>
+ <symbol id="link" viewBox="0 0 24 24"><path d="m14 7 1-1a4 4 0 0 1 6 6l-3 3a4 4 0 0 1-6 0M10 17l-1 1a4 4 0 1 1-6-6l3-3a4 4 0 0 1 6 0M8 16l8-8"/></symbol>
+ <symbol id="align" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 16-5l2 2m0-5v5h-5M21 12a9 9 0 0 1-16 5l-2-2m0 5v-5h5"/></symbol>
+</svg>
+<header class="chrome">
+ <div class="brand">
+  <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
+   <path fill="currentColor" d="M17 1v14l-3 6-3-3-3 7-7 5v5l10-4 5 2 4-2 4 16 4-16 4 2 5-2 10 4v-5l-7-5-3-7-3 3-3-6V1l-4 16h-6Z"/>
+   <path d="M14 24l7 3 3 8 3-8 7-3-7 1-3-4-3 4z" fill="#111421"/>
+  </svg><div><h1>Primus</h1><div>Hull comparison</div></div>
+ </div>
+ <nav id="modes" class="group" aria-label="Comparison mode">
+  <button data-mode="pair" aria-pressed="true"><svg><use href="#split"/></svg>Side by side</button>
+  <button data-mode="wipe"><svg><use href="#wipe"/></svg>Wipe</button>
+  <button data-mode="diff"><svg><use href="#diff"/></svg>Difference</button>
+ </nav>
+ <div class="actions">
+  <input id="files" type="file" accept=".zip,.stl,.obj,.glb" multiple hidden>
+  <button id="load" aria-label="Open model" title="Open a local ZIP, STL, OBJ or GLB"><svg><use href="#open"/></svg><span>Open model</span></button>
+  <button id="save" class="icon" aria-label="Save 4K PNG" title="Save 4K PNG"><svg><use href="#down"/></svg></button>
+  <button id="full" class="icon" aria-label="Fullscreen" title="Fullscreen · F"><svg><use href="#screen"/></svg></button>
+  <button id="info" class="icon" aria-label="Help and credits" title="Help and credits · ?"><svg><use href="#help"/></svg></button>
+ </div>
+</header>
+<main id="stage" data-mode="pair">
+ <canvas id="sky" aria-hidden="true"></canvas>
+ <canvas id="view" aria-label="Matched views of both Primus models"></canvas>
+ <div id="divider"></div>
+ <div id="slider" hidden><div class="knob"><svg><use href="#wipe"/></svg></div>
+  <input type="range" id="wipeRange" min="0" max="100" value="50" aria-label="Wipe position">
+ </div>
+ <template id="label">
+  <section class="ship chrome">
+   <b></b>
+   <div class="caption">
+    <label><span></span><svg><use href="#chevron"/></svg><select></select></label>
+    <div class="dims"></div>
+   </div>
+   <button class="icon orient" hidden title="Align imported mesh"><svg><use href="#align"/></svg></button>
+  </section>
+ </template>
+ <button id="switch" class="icon chrome" title="Swap models · S" aria-label="Swap models"><svg><use href="#swap"/></svg></button>
+ <div class="scale chrome"><i></i><span></span></div>
+ <div id="legend" class="chrome" hidden><span>A only</span><span>Both</span><span>B only</span></div>
+ <div class="zoom group chrome"><button id="smaller" title="Zoom out" aria-label="Zoom out">−</button><output id="percent">100%</output><button id="bigger" title="Zoom in" aria-label="Zoom in">+</button><button class="icon" id="frame" title="Fit both · Home" aria-label="Fit both models"><svg><use href="#fit"/></svg></button></div>
+ <div class="notice" id="empty" hidden><button id="pick"><svg><use href="#open"/></svg>Choose second model</button>Or drop a ZIP, STL, OBJ or GLB</div>
+ <div id="loading" role="status">Preparing the hulls…</div>
+ <div id="drop" hidden></div>
+</main>
+<footer class="chrome">
+ <div class="bar">
+  <div id="finish" class="group" role="group" aria-label="Material">
+   <button data-finish="paint"><i class="paint"></i>Paint</button><button data-finish="clay"><i class="clay"></i>Clay</button>
+  </div>
+  <nav class="group" id="presets" aria-label="Camera presets">
+   <button title="Three-quarter · 1">Three-quarter</button><button title="Bow · 2">Bow</button>
+   <button title="Stern · 3">Stern</button><button title="Top · 4">Top</button>
+   <button title="Profile · 5">Profile</button><button title="Underside · 6">Underside</button>
+  </nav>
+  <button id="lens" title="Change projection · P"><svg><use href="#cube"/></svg><span>Orthographic</span></button>
+ </div>
+ <div class="hints"><span><svg><use href="#link"/></svg>Linked cameras</span><span>Drag to orbit</span><span>Scroll to zoom</span><span>Right drag to pan</span><span>H to hide controls</span></div>
+</footer>
+<dialog id="alignment">
+ <form method="dialog"><button aria-label="Close alignment" class="close">×</button></form>
+ <h2>Align model</h2>
+ <p id="filename"></p>
+ <div class="alignControls">
+  <label>Length axis <select id="axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+  <button id="reverse">Flip bow</button><button id="roll">Roll 90°</button><button id="automatic">Auto align</button>
+ </div>
+ <p>Changes apply to this model wherever it appears. The length stays at 735 m.</p>
+</dialog>
+<dialog id="instructions">
+ <form method="dialog"><button aria-label="Close help" class="close">×</button></form>
+ <h2>Compare the hulls</h2>
+ <p>Choose a model above either view. Both use the same lighting, camera and scale. The dimensions show length, beam and height in metres.</p>
+ <p><strong>Open model</strong> loads a local ZIP, STL, OBJ or self-contained GLB into B. Drop a file on either half to choose its destination. Use the model menu for other variants in a ZIP. Files stay in this tab. Use the rotation button beside an import to correct its orientation.</p>
+ <p><strong>Clay</strong> gives both hulls the same finish. <strong>Paint</strong> uses the simulator materials where available. Imported meshes stay neutral. Drag the <strong>Wipe</strong> divider across the ships, or choose <strong>Difference</strong> to see where the projected outlines diverge. Use orthographic views to compare proportions.</p>
+ <dl>
+  <dt>1 – 6</dt><dd>Camera presets</dd><dt>Home / double-click</dt><dd>Fit both models</dd>
+  <dt>Shift + drag</dt><dd>Pan both views</dd><dt>S / P</dt><dd>Swap models / change projection</dd>
+  <dt>H / F</dt><dd>Hide controls / fullscreen</dd><dt>Esc</dt><dd>Restore controls or close a dialog</dd>
+ </dl>
+ <details><summary>Credits and sources</summary>
+  <p>Local fan study based on Babylon 5, created by J. Michael Straczynski. Designs and marks belong to Warner Bros. Entertainment Inc. and the respective rights holders.</p>
+  <p>The simulator’s detailed model uses Primus_standard.stl from <a href="https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut" target="_blank" rel="noopener noreferrer">Centauri Primus Battleship by BadQueenCreations (BadHaircut)</a>, CC BY-NC-SA. The high-resolution model by Fabio Passaro was reoriented, scaled and painted for the simulator. The separate low-resolution models in the pack are credited to Premier Valle.</p>
+  <p>v5.31 used a procedural hull based on The Fall of Night and visual references by Corvin Lee Hiller and Sternberg. The archived v5.30 model uses the <a href="https://cults3d.com/en/3d-model/game/centauri-primus-battlecruiser" target="_blank" rel="noopener noreferrer">tyrellohr print</a> scaled and simplified for the simulation.</p>
+  <pre><!-- THREE --></pre>
+ </details>
+</dialog>
+<script type="importmap"><!-- IMPORTS --></script>
+<script id="ships" type="application/json"><!-- SHIPS --></script>
+<script id="extra" type="application/json"><!-- EXTRA --></script>
+<script id="reader" type="text/plain"><!-- WORKER --></script>
+<script type="module"><!-- VIEWER --></script>
+</html>

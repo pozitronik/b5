@@ -1,0 +1,36 @@
+<!-- episode:bar -->
+<img hidden id="nightFaces" alt="" data-src="assets/textures/night-comms.webp">
+<img hidden id="nightScramble" alt="" data-src="assets/textures/night-scramble.webp">
+<div id="nightBar" hidden>
+ <div class="nightInfo"><strong>The Fall of Night</strong><span id="nightStatus"></span><span id="nightTime"></span></div>
+ <input type="range" id="nightSeek" min="0" max="280.173" step=".001" value="0" aria-label="Battle time">
+ <div class="nightKeys">
+  <button id="nightPause">Pause</button><select id="nightChapter" aria-label="Go to chapter"></select>
+  <button id="nightFree">Free camera</button><button id="nightJoin">Fly Starfury</button>
+  <button id="nightComms" title="Toggle speaker portraits (K)" aria-pressed="true">Portraits</button>
+  <button id="nightAudio">Mute</button><input id="nightLevel" type="range" min="0" max="100" aria-label="Battle volume">
+  <button id="nightExit">Exit</button>
+ </div><div id="nightHint"></div>
+</div>
+<!-- episode:help -->
+<p>For The Fall of Night, press F2 and type S02E22. V opens the free camera and J lets you fly a Starfury. Press the same key again to return to the film. P pauses, M mutes the soundtrack and Esc exits.</p>
+<!-- episode:credits -->
+<p>The Fall of Night uses procedural stand-ins when the detailed cruisers are unavailable. See the credits for model and soundtrack sources.</p>
+<!-- episode:archive -->
+<section id="archive" hidden>
+ <small>HISTORICAL BATTLES &nbsp; / &nbsp; 2259</small>
+ <h1>The Fall of Night</h1>
+ <p>The <strong>G’Tok</strong>, a Narn G’Quan-class cruiser, is under Babylon 5’s protection. A Centauri <strong>Primus</strong> opens a jump point off the station.</p>
+ <p>Watch the full battle or fly with the Starfuries. Your shots can hit the Primus. The historical outcome stays fixed.</p>
+ <div class="nightActions"><button id="nightWatch">Play from start</button><button id="nightAction">First salvo</button><button id="nightFly">Join attack</button></div>
+ <p id="nightLoad">04:40 &nbsp; · &nbsp; Includes flashing lights</p>
+ <div class="row"><span>Free camera / return</span>V</div>
+ <div class="row"><span>Fly / return to film</span>J</div>
+ <div class="row"><span>Pause / seek 5 seconds</span>P &nbsp; / &nbsp; ← →</div>
+ <div class="row"><span>Portraits / sound / controls / exit</span>K &nbsp; M &nbsp; H &nbsp; Esc</div>
+ <button id="nightBack">Back to views</button>
+</section>
+<!-- episode:settings -->
+<label>Historical battle sound<input data-option type="checkbox" id="nightSound" checked></label>
+<label>Battle speaker portraits<input data-option type="checkbox" id="nightPortraits" checked></label>
+<div class="slider"><label for="nightVolume">Battle volume</label><button type="button" aria-label="Quieter">−</button><input data-option type="range" id="nightVolume" min="0" max="100" value="72"><button type="button" aria-label="Louder">+</button><output for="nightVolume"></output></div>

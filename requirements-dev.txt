@@ -1,0 +1,2 @@
+# Browser tests only. No external package is needed to run the simulator.
+playwright==1.66.1

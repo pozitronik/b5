@@ -1,0 +1,6 @@
+# Optional geometry exporters. Rebuilding a prepared checkout does not need these.
+numpy
+scipy
+trimesh
+embreex
+fast-simplification
