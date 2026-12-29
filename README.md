@@ -25,15 +25,9 @@ Click the view to steer. Press **Esc** to release the mouse, **F1** for controls
 | P · H                                   | Open photo mode or hide instruments                             |
 | R                                       | Reset the flight                                                |
 
+For other controls and controls configuration press F1. F2 opens the special views and activities pane. Esc releases the mouse, allowing you to open the main configuration.
+
 ![Cockpit instruments, radar and the view from orbit](docs/images/flight.jpg)
-
-## Your first landing
-
-1. Press **F1** and select **Start on final approach**. The ship starts aligned, 225 m from capture.
-2. Use **I** to select **DIRECT** if necessary. Hold **left Alt + W** for about 25 seconds. This gives you a steady 9 m/s approach. Let the guide match the port's rotation.
-3. Once inside, use **WASD** to walk, **Shift** to run and **M** to pick a destination. Return to your fighter and press **F** to launch. You can also use **F1 → Start in docking bay** to explore on foot.
-
-With inertia on, release thrust early and use **X** to brake. The port accepts up to 12 m/s closing speed and less than 2 m/s lateral drift. The capture plane is about 95 m inside the tunnel.
 
 ## Explore the station
 
@@ -41,9 +35,6 @@ Press **L**, then **B** to separate the sections. Look through the open end of G
 
 ![Exploded layout from the fusion reactor to the docking sphere](docs/images/exploded.jpg)
 
-From **F2**, choose **Jumpgate** for a freighter arrival (**B**) or departure (**Shift+B**). Choose **Watch battle** for the convoy exercise and **J** to join the escort. To watch **The Fall of Night**, open **F2** and search for `S02E22`. You can also join the Starfuries with **J**. The scene contains flashing lights.
-
-The simulator substitutes simpler geometry if a ship model is missing, supplies neutral maps for absent textures and keeps the battle running silently without the episode mix. The radio screens appear only when their images and timing data are available.
 
 ## Build locally
 
