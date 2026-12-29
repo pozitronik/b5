@@ -6,7 +6,7 @@ Babylon 5 was our last, best hope for peace. Now it is an interactive simulation
 
 ## Start flying
 
-[Click to fly!](https://pozitonik.github.io/b5)
+[Click to fly!](https://pozitronik.github.io/b5)
 
 Use a desktop browser with WebGL 2 and hardware acceleration. A keyboard and mouse work best. The simulator includes its models and Three.js. It runs locally without a CDN, account or package manager.
 
