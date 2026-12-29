@@ -1,21 +1,74 @@
-name: Pull request tests
+name: Simulator checks
 
 on:
   pull_request:
   merge_group:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Simulator tests
+  browser:
+    name: Test ${{ matrix.suite }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [pages, offline, preferences, flight]
     env:
+      B5_BROWSER: chrome
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/check
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+
+      - name: Check assets, launcher and packaging
+        if: matrix.suite == 'pages'
+        run: python -m unittest discover -s tests -v
+      - name: Build and check the project URL and fallback edition
+        if: matrix.suite == 'pages'
+        run: |
+          python -m tools.build all
+          python -m tools.build stubs
+          python -m tests.pages
+      - name: Build the offline document
+        if: matrix.suite == 'offline' || matrix.suite == 'preferences'
+        run: python -m tools.build offline
+      - name: Fly without network access
+        if: matrix.suite == 'offline'
+        run: python -m tests.offline chrome
+      - name: Check saved preferences and the launcher
+        if: matrix.suite == 'preferences'
+        run: python -m tests.preferences
+      - name: Check detailed station geometry, flight, docking and interiors
+        if: matrix.suite == 'flight'
+        run: python -m tests.check --public
+
+      - name: Record the tested HTML checksum
+        if: matrix.suite == 'pages' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: sha256sum dist/site/index.html
+      - name: Upload the standalone HTML
+        if: matrix.suite == 'pages' && github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist/site
+
+  # Always report one stable required check, including when a suite fails.
+  test:
+    name: Simulator tests
+    needs: browser
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all browser jobs to pass
+        env:
+          RESULT: ${{ needs.browser.result }}
+        run: test "$RESULT" = success

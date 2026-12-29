@@ -55,7 +55,7 @@ The optional exporters in `tools/assets/` need their original inputs. `python -m
 
 ## Run checks
 
-Use Python 3.10 or later and installed Chrome. Run the same commands as [the shared CI action](.github/actions/check/action.yml) from the root. Set `B5_BROWSER=chrome` for the last two commands if Edge is unavailable.
+Use Python 3.10 or later and installed Chrome. Run the same commands as [the shared test workflow](.github/workflows/tests.yml) from the root. Set `B5_BROWSER=chrome` for the last two commands if Edge is unavailable.
 
 ```sh
 python -m pip install -r requirements-dev.txt
@@ -76,7 +76,7 @@ With the full optional battle resources, run `python -m tests.battle --frames` f
 
 ## GitHub Pages and merge checks
 
-[PR tests](.github/workflows/tests.yml) run on pull requests and merge queues with read-only repository access. [Release](.github/workflows/release.yml) runs the same checks on each push to `master` and uploads only the tested `dist/site/` directory. Its deployment job alone receives Pages and identity-token permissions.
+[PR tests](.github/workflows/tests.yml) run on pull requests and merge queues with read-only repository access. The Pages, offline, preferences and flight jobs run in parallel. **Simulator tests** succeeds only when all four pass. [Release](.github/workflows/release.yml) runs the same checks on each push to `master` and uploads only the tested `dist/site/` directory. Its deployment job alone receives Pages and identity-token permissions.
 
 At first publication, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Publish the workflows on `master`. Then install [the required check](.github/master-ruleset.json) once, using a repository administrator account.
 

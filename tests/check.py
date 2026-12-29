@@ -916,7 +916,7 @@ with sync_playwright() as p:
  if(Math.abs(vel.length()-9)>.01)return false
  for(let j=0;j<1550&&!walk;j++){turnHull(1/60);flight(1/60,0,0)}
  key.clear();if(!walk)return false
- board();return !walk&&!vel.length()
+ board();return !walk&&!vel.length()&&bayView==='launch'&&release===0
  },
  inertia(){
  reset(true);key.add('KeyW');flight(.1,0,0);key.clear();let v=vel.clone();flight(.1,.3,0);let q=att.clone();flight(.1,0,0);
@@ -1239,6 +1239,10 @@ with sync_playwright() as p:
  assert not page.locator('#inertia').is_checked()
  assert page.locator('#angular').is_disabled()
  assert page.evaluate('test.direct()')
+ # Boarding starts a launch and hides the header until detachment. Reset
+ # through the pilot controls before testing the settings menu independently.
+ page.keyboard.press('r')
+ assert not page.evaluate('test.viewState().hidden')
  page.click('#gear')
  page.select_option('#vsync','limit')
  limit=page.locator('#fpsLimit')
