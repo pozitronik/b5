@@ -81,12 +81,12 @@ This unofficial fan project is unaffiliated with the producers of *Babylon 5*. J
 
 The standard build includes four ships adapted from [BadHaircut’s Cults3D releases](https://cults3d.com/en/users/BadQueenCreations) (BadQueenCreations). The adapted meshes use [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
-| Model and source | Model credit | Simulator mesh |
-| --- | --- | --- |
-| [Minbari Sharlin](https://cults3d.com/en/3d-model/game/minbari-sharlin-warcruiser-2-versions) | BadHaircut’s two-version pack, variant 1 | `sharlin.bin` |
-| [ISA White Star](https://cults3d.com/en/3d-model/game/isa-white-star-v4-updated) | Kier Darby | `whitestar.bin` |
-| [Narn G’Quan](https://cults3d.com/en/3d-model/game/narn-g-quan) | Amras-Arfeiniel, X3 model | `gquan.bin` |
-| [Centauri Primus](https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut) | Fabio Passaro, high-resolution model | `primus.bin` |
+| Model and source                                                                              | Model credit                   | Simulator mesh  |
+|-----------------------------------------------------------------------------------------------|--------------------------------|-----------------|
+| [Minbari Sharlin](https://cults3d.com/en/3d-model/game/minbari-sharlin-warcruiser-2-versions) | Thomas Banner and Brandon Bray | `sharlin.bin`   |
+| [ISA White Star](https://cults3d.com/en/3d-model/game/isa-white-star-v4-updated)              | Kier Darby                     | `whitestar.bin` |
+| [Narn G’Quan](https://cults3d.com/en/3d-model/game/narn-g-quan)                               | Amras-Arfeiniel                | `gquan.bin`     |
+| [Centauri Primus](https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut) | Fabio Passaro                  | `primus.bin`    |
 
 Some scenes include original sounds and characters images from the Babylon 5 episodes. The original performances, images and music belong to their respective rights holders.
 
