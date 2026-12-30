@@ -25,24 +25,16 @@
 <button id="splitView" hidden aria-pressed="false" aria-keyshortcuts="B" type="button"><span>Exploded view</span><kbd>B</kbd></button>
 <header>
 <div hidden><span id="build"></span><span id="region"></span></div>
-<nav><button id="directory" hidden>Directory <kbd>M</kbd></button><button id="views">Views <kbd>F2</kbd></button><button id="help">Controls <kbd>F1</kbd></button><button id="gear" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="#0d1926" stroke-width="1.6"><path d="M1 5h18M1 15h18"/><circle cx="6" cy="5" r="2.6"/><circle cx="14" cy="15" r="2.6"/></svg></button></nav>
+<nav><button id="directory" hidden>Directory <kbd>M</kbd></button><button id="views">Flight menu <kbd>F2</kbd></button><button id="help">Controls <kbd>F1</kbd></button><button id="gear" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="#0d1926" stroke-width="1.6"><path d="M1 5h18M1 15h18"/><circle cx="6" cy="5" r="2.6"/><circle cx="14" cy="15" r="2.6"/></svg></button></nav>
 </header>
+<button hidden id="stationShortcut">Station control <kbd>F3</kbd></button>
 <div id="prompt">Preparing station…</div>
 <!-- episode:bar -->
 <dialog id="menu"><button id="close" aria-label="Close">✕</button><img id="emblem" src="assets/textures/title/babylon5.svg" alt="Babylon 5">
-<section id="readiness" hidden>
- <h1>Station alert</h1>
- <p id="alertStatus" role="status"></p>
- <button data-alert="0"><strong>Normal</strong><span>Resume civilian service and restore your individual battery orders.</span></button>
- <button data-alert="1"><strong>Heightened readiness</strong><span>Hold civilian traffic and raise interceptors. Dock 01 remains available to pilots.</span></button>
- <button data-alert="2"><strong>Red alert</strong><span>Clear and seal Dock 01, deploy the defence grid and launch six Starfuries on patrol.</span></button>
- <p>Orders apply to this flight. The grid holds fire. R resets the flight and clears all orders.</p>
- <button id="alertBack">Return to views</button>
-</section>
 <section id="controls"><h1>Flight controls</h1>
 <div class="row"><span>Photo mode / recenter tracking</span>P &nbsp; T</div>
 <div class="row"><span>Fire in battle / nearest raider</span>Mouse 1 or Z &nbsp; Y</div>
-<p>F2 → Watch battle follows a convoy under attack. Join battle puts you in a Starfury on escort duty. Fire at the red fighters and protect the transport. Press J to take over from the battle camera, R to end the exercise. Use G to request a port slot. The HUD shows when to hold and when to approach.</p>
+<p>F2 → Battle simulation starts a station raid or convoy escort. Watch or press J to fly a Starfury. Fire at red contacts. Use F2 to end the encounter, or R to reset the flight. Use G to request a port slot. The HUD shows when to hold and when to approach.</p>
 <div class="row"><span>Look / steer</span>Mouse or arrows</div>
 <div class="row"><span>Look around the cockpit</span>Hold F + mouse or arrows</div>
 <div class="row"><span>Forward / reverse thrust</span>W &nbsp; S</div>
@@ -57,45 +49,90 @@
 <div class="row"><span>Station layout / exploded view / cameras</span>L &nbsp; B &nbsp; F2</div>
 <div class="row"><span>Mark / cycle objects in sight</span>N</div>
 <div class="row"><span>Jumpgate shortcut</span>Shift + N</div>
-<div class="row"><span>Agamemnon arrival</span>F2 → Jumpgate &amp; ships</div>
-<div class="row"><span>Station alert</span>F2 → Activities</div>
+<div class="row"><span>Agamemnon arrival</span>F2 → Observation views</div>
+<div class="row"><span>Station alert</span>F2 → Station control</div>
 <div class="row"><span>Cycle engine views</span>B</div>
 <div class="row"><span>Cycle flight cameras / reset</span>V &nbsp; R</div>
 <p>Hold F and look down to inspect the controls. Release F to face forward. The centre display traces objects ahead in 3D. Press N to mark an object in the crosshairs. Press again to cycle aligned contacts. Aim at empty space and press N to clear. Shift + N marks the jumpgate from any heading. G selects the docking guide.</p>
-<p>F2 cameras hold your fighter in place. Type to filter views and press Enter to select one. Use the wheel to zoom outside the cockpit and V to resume. Only the separate New flight row resets the flight. Enable Alliance ships in Settings and press B in that view to switch ships.</p>
-<p>V cycles cockpit, chase, main engines, retro engines and free camera. In free camera the flight controls move the camera while your fighter holds position.</p>
-<p>Fly within 2 km of a jumpgate spar or the gate centre to trigger Agamemnon’s arrival. F2 → Jumpgate &amp; ships → Agamemnon arrival starts or joins the live encounter. Press V to resume flight while the destroyer continues its approach. After it arrives, select the same view for a replay.</p>
+<p>F2 cameras hold your fighter in place. Type to filter views and press Enter to select one. Use the wheel to zoom outside the cockpit and V to resume. To move the fighter to a clear camera position, reopen F2 and choose Fly from this view. The New flight row resets the encounter.</p>
+<p>In Civilian traffic, White Star and Minbari cruiser, use WASD and Space / Ctrl to move around the ship, drag or use the arrows to look and Q / E to roll. The camera keeps following from your chosen angle. Press B to cycle ferries or switch between visiting ships when both are enabled. Reselect the view in F2 to reset the camera.</p>
+<p>V cycles cockpit, chase, main engines, retro engines and free camera. In free camera the flight controls move the camera while your fighter holds position. The camera stops at solid objects.</p>
+<p>Fly within 2 km of a jumpgate spar or the gate centre to trigger Agamemnon’s arrival. F2 → Observation views → Agamemnon arrival starts or joins the live encounter. Press V to resume flight while the destroyer continues its approach. After it arrives, select the same view for a replay.</p>
 <p>F2 → Jumpgate shows the four generators. Press B for an inbound freighter (blue) or Shift + B for an outbound one (amber). Agamemnon has priority during its approach.</p>
-<p>F2 → Station systems → Defence grid lets you inspect all 24 mounts. Use ← → or B to cycle, Space to deploy or retract, drag to orbit, the wheel to zoom and V to resume. This test never fires.</p>
+<p>F2 → Highlights → Defence grid lets you inspect all 24 mounts. Use ← → or B to cycle, Space to deploy or retract, drag to orbit, the wheel to zoom and V to resume. The grid only fires in combat. From C&amp;C, port, grid and Cobra cameras press F3 for Station control.</p>
 <p>F2 → Cobra bay → Launch strut shows the launch doors on a forward arm. Press 1–4 to select an arm, B to change the view and Space to launch. Your six wingmen patrol in two groups and return through the main port. Aim and press N to track a wingman. F2 → Follow patrol follows a group. Press B to switch groups.</p>
 <p>In the tracking camera, Space pauses, ← and → skip five seconds and H toggles captions. R resets the flight.</p>
+<p>In combat, Enemy hits counts your rounds that struck enemies. Friendly ships and Station count your stray rounds separately. Friendly fire does not reduce allied hull strength.</p>
 <!-- episode:help -->
 <p>Press G and steer toward the marker. The docking cross turns 6° per second. The guide matches roll on a lined-up final approach within 650 m. Use Q / E to override it or turn off roll matching under Port &amp; traffic.</p>
 <p>Press I for direct flight and hold Alt + W for a 9 m/s approach. With inertia on, hold X to brake and C to stop spinning. Reach the capture plane 95 m inside the port within ±22 m horizontally and ±9 m vertically at 0–12 m/s, with less than 2 m/s drift, 8° heading error and 10° roll relative to the port.</p>
 <details class="credits"><summary>Credits and licenses</summary>
 <p>Unofficial fan project. Babylon 5 was created by J. Michael Straczynski. Babylon 5 and its characters are trademarks and copyrights of Warner Bros. Entertainment Inc. and their respective owners.</p>
-<p>Starfury by RedFox, Agamemnon by mohamedhussien, station parts by Stephan and DavidBogaerts. Additional ships by RobertJamesModels and the authors listed in the asset credits.</p>
+<p>Starfury by RedFox, Agamemnon by mohamedhussien, station parts by Stephan and DavidBogaerts.</p>
+<p>Sharlin, White Star, G’Quan and Primus adapted from BadHaircut’s Cults3D releases (BadQueenCreations) under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA</a>. Original model credits include Kier Darby (White Star), Amras-Arfeiniel (G’Quan) and Fabio Passaro (Primus).</p>
 <!-- episode:credits -->
 <p><a href="ATTRIBUTION.txt" target="_blank" rel="noopener">Asset credits and changes</a> · <a href="vendor/three/LICENSE.txt" target="_blank" rel="noopener">Three.js license</a> · <a href="https://github.com/pozitronik/b5" target="_blank" rel="noopener">GitHub</a></p>
 </details>
 <button id="practice">Start on final approach</button> <button id="visit">Start in docking bay</button></section>
-<!-- episode:archive -->
 <section id="cameras" aria-labelledby="viewsTitle">
 <div class="viewTitle">
- <h1 id="viewsTitle">Views</h1>
+ <h1 id="viewsTitle">Flight menu</h1>
  <span id="viewInfo"></span>
  <div class="viewSearch">
   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
-  <input type="search" id="findView" autocomplete="off" spellcheck="false" placeholder="Find a view" aria-label="Filter cameras and activities">
+  <input type="search" id="findView" autocomplete="off" spellcheck="false" placeholder="Search all sections" aria-label="Search all sections">
   <kbd>/</kbd>
  </div>
  <div id="resume"></div>
 </div>
+<div id="viewTabs" role="tablist" aria-label="Flight menu">
+ <button id="observeView" role="tab" aria-controls="observation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg>Observation views</button>
+ <button id="nightView" role="tab" aria-controls="archive"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a9 9 0 1 1 0 8M4 3v5h5M11 8l6 4-6 4z"/></svg>Historical battles</button>
+ <button id="simView" role="tab" aria-controls="simulation"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6M12 11v2"/></svg>Battle simulation</button>
+ <button id="alertView" role="tab" aria-controls="readiness"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM12 7v9m-4-5h8"/></svg>Station control</button>
+</div>
+<div id="observation" role="tabpanel" aria-labelledby="observeView">
 <div id="viewList"></div>
 <p id="noViews" role="status" hidden>No matching views. Try a ship, location or activity.</p>
 <div id="starts">
  <div><strong>New flight</strong><span>Resets the encounter</span></div>
  <button data-start="flight">Orbit</button><button data-start="arrival">Near jumpgate</button><button data-start="approach">Docking approach</button><button data-start="clearance">At docking port</button><button data-start="window">At C&amp;C</button>
+</div>
+</div>
+<!-- episode:archive -->
+<div id="simulation" role="tabpanel" aria-labelledby="simView" class="missions" hidden>
+ <div>
+  <small>Station defence</small>
+  <h2>Raider incursion</h2>
+  <p>A jump point opens near Babylon 5. Protect the station while civilian ships withdraw. The defence grid, Starfury squadrons and nearby warships respond to the attack.</p>
+  <div class="orders"><button class="primary" id="watchRaid">Watch raid</button><button id="joinRaid">Fly Starfury</button></div>
+ </div>
+ <div>
+  <small>Escort exercise</small>
+  <h2>Defend the convoy</h2>
+  <p>Keep the transport Horizon safe from raiders. Fly with Delta wing or follow the engagement from the battle camera.</p>
+  <div class="orders"><button id="watchFight">Watch exercise</button><button id="joinFight">Fly escort</button></div>
+ </div>
+ <div class="missionStatus"><span id="fightStatus" role="status"></span><button id="endFight" hidden>End simulation</button></div>
+</div>
+<div id="readiness" role="tabpanel" aria-labelledby="alertView" hidden>
+ <div>
+  <small>Station alert</small>
+  <button data-alert="0"><strong>Normal</strong><span>Resume civilian traffic and individual battery orders.</span></button>
+  <button data-alert="1"><strong>Heightened readiness</strong><span>Hold traffic and deploy interceptors. Pilots can still dock.</span></button>
+  <button data-alert="2"><strong>Red alert</strong><span>Seal Dock 01 when clear, deploy the grid and launch six Starfuries.</span></button>
+ </div>
+ <div class="systems">
+  <small>Defence grid</small>
+  <p id="gridStatus"></p>
+  <div class="orders"><button id="inspectGrid">Inspect mounts</button><button id="armGrid">Deploy all</button><button id="stowGrid">Retract all</button></div>
+  <small>Cobra squadron</small>
+  <p id="wingStatus"></p>
+  <div class="orders"><button id="launchWing">Launch patrol</button><button id="observeBay">View bay</button><button id="observeWing">Follow patrol</button></div>
+  <small>Command &amp; control</small>
+  <div class="orders"><button id="observeCommand">C&amp;C lookout</button><button id="observePort">Docking face</button></div>
+ </div>
+ <div class="missionStatus" id="alertStatus" role="status"></div>
 </div>
 <div class="viewKeys"><span id="viewHint"></span><span><kbd>F2</kbd> Close</span></div>
 </section>

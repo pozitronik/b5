@@ -111,14 +111,12 @@ function gquan(c,rect,path,oval){
  path('M-712 80 L-400 93 -278 116 -70 116 -41 86 135 55 161 77 328 76 360 57 666 57 V0 H-720Z','#2c2e37')
  path('M-700 97 L-288 102 -273 127 -69 123 -60 119 M156 90 L329 90 372 70 H673',null,silver,7)
  path('M-674 119 L-305 117 -102 129 M156 96 L326 96 372 77 H663',null,'#4c413d',1.2)
- // Separating bare outer edge. It follows the actual silhouette, including
- // the break in slope between the rear delta and the central plate.
- path('M-710 69 L-629 90 -308 363 -195 334 -210 302 -267 172 -68 233 157 233 706 66',null,'#58525a',27)
- path('M-710 69 L-629 90 -308 363 -195 334 -210 302 -267 172 -68 233 157 233 706 66',null,'#a19fa0',23)
- path('M-710 69 L-629 90 -308 363 -195 334 -210 302 -267 172 -68 233 157 233 706 66',null,'#75747b',14)
+ // The X3 mesh has a thin, straight rear delta and a separate forward wing.
+ path('M-710 92 L-628 101 -222 408 M-308 100 L-76 408 M-306 165 L-75 246 173 246 701 78',null,'#58525a',27)
+ path('M-710 92 L-628 101 -222 408 M-308 100 L-76 408 M-306 165 L-75 246 173 246 701 78',null,'#a19fa0',23)
+ path('M-710 92 L-628 101 -222 408 M-308 100 L-76 408 M-306 165 L-75 246 173 246 701 78',null,'#75747b',14)
 
- // Raised trim runs from Z 70.5 to 160.2. The three stamped bosses aren't
- // equidistant. The open arrow is fitted to the relief on this specific hull.
+ // Green inlay, stamped bosses and the open arrow on each forward wing.
  rect('#1a2121',70.5,47,89.7,189)
  rect('#546651',72,47,86,189)
  rect('#103b31',76,47,79,189)

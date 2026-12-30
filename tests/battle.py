@@ -14,15 +14,15 @@ frames='--frames' in sys.argv
 folder=Path('tmp/battle')
 folder.mkdir(parents=True,exist_ok=True)
 if offline:
-    movie=Path('dist/local/Babylon5-2262.html')
+    movie=Path('dist/Babylon5-2262.html')
     if not movie.is_file():
-        raise SystemExit("Build the local edition with python -m tools.build local first.")
+        raise SystemExit("Build the standalone with python -m tools.build offline first.")
     url=movie.resolve().as_uri()
 else:
-    server=create_server(0)
+    server=create_server(0,public=True)
     if not server.episode:
         server.server_close()
-        raise SystemExit("The historical battle test needs all optional battle assets.")
+        raise SystemExit("The historical battle test needs both cruisers, the audio, image sheets and cues.")
     Thread(target=server.serve_forever,daemon=True).start()
     url='http://127.0.0.1:%d/'%server.server_port
 with sync_playwright() as pw:
@@ -66,6 +66,7 @@ with sync_playwright() as pw:
         const paint=CanvasRenderingContext2D.prototype.fillText
         CanvasRenderingContext2D.prototype.fillText=function(s,...args){
           if(this.canvas.id==='glass'&&String(s).startsWith('HULL '))window.hit=s
+          if(this.canvas.id==='glass'&&String(s).startsWith('FRIENDLY SHIPS '))window.friendlyHits=s
           if(this.canvas.id==='glass'&&s==='CEASE FIRE')window.ceased=true
           return paint.call(this,s,...args)
         }""")
@@ -1000,6 +1001,7 @@ with sync_playwright() as pw:
         p.locator('#nightSeek').fill('217.2')
     key('j')
     wait("nightStatus.textContent.includes('Cockpit') && !!window.hit")
+    assert ev("window.friendlyHits==='FRIENDLY SHIPS 0    /    STATION 0'")
     p.screenshot(path=folder/'pilot.jpg',quality=93)
     key('n')
     key('y')
@@ -1016,6 +1018,30 @@ with sync_playwright() as pw:
     print('Player',ev('hit'),ev('track.currentTime'))
     p.screenshot(path=folder/'attack.jpg',quality=94)
     if not offline:
+        # Fire down G'Tok's long axis, then at the rotating habitat. Each
+        # seek must clear the prior score without changing the timeline.
+        for kind in ('ships','station'):
+            ev("""kind=>{
+              const {T,night,pos,att}=qa
+              night.seek(217.2)
+              if(kind==='ships'){
+                const {N}=night.stage
+                att.copy(N.quaternion)
+                pos.set(0,0,820).applyQuaternion(att).add(N.position)
+              }else{
+                pos.set(700,0,-2180)
+                att.setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2)
+              }
+            }""",kind)
+            wait("!track.seeking")
+            p.keyboard.down('z')
+            key('p')
+            wait("qa.night.hits."+kind+">0")
+            key('p')
+            p.keyboard.up('z')
+            score=ev('qa.night.hits')
+            assert score[kind] and sum(score.values())==score[kind],score
+            print('Player fire',score)
         ev("""()=>{
           qa.night.seek(253.16)
           window.traces={early:0,late:0,hostile:0,afterEscape:0}

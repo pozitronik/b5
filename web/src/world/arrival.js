@@ -100,11 +100,12 @@ function showFlare(sprite,light,diameter,gain){
 }
 
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
-export function vortex(space,flashMode,historical=false,centrePoint=gateCentre,depth=vortexDepth){
+export function vortex(space,flashMode,historical=false,centrePoint=gateCentre,depth=vortexDepth,withSpars=true){
  const root=group(space,...centrePoint.toArray())
  const clock={value:0},power={value:0},direction={value:1}
  const spill=new T.PointLight(0x427aff,0,1920,2)
- spill.position.copy(centrePoint);spill.position.z+=165;space.add(spill)
+ spill.position.copy(centrePoint);spill.position.z+=165
+ if(withSpars)space.add(spill)
  // A recessed, turbulent funnel with an uneven lip, viewed through the rails.
  const map=new Uint8Array(256*256)
  let seed=17143
@@ -193,9 +194,9 @@ export function vortex(space,flashMode,historical=false,centrePoint=gateCentre,d
  panels.setColorAt(0,tint.setHex(0))
  panels.name='Spar windows'
  root.visible=false
- root.add(panels)
+ if(withSpars)root.add(panels)
  const stars=[]
- for(let q=0;q<4;q++){
+ for(let q=0;withSpars&&q<4;q++){
   const angle=q*pi/2
   for(let j=0;j<8;j++)for(let k=-1;k<=1;k++){
    transform.rotation.z=angle
@@ -247,6 +248,11 @@ export function vortex(space,flashMode,historical=false,centrePoint=gateCentre,d
   const glarePower=.57*surge+peak*(1-.7*surge)+.56*entry*entry
   const broad=entry>0?1:1.42+4.38*peak
   showFlare(halo,reduced?0:glarePower,entry>0?8520:14600,broad)
+  if(!withSpars){
+   // A free jump point has a single ignition source and no spar emitters.
+   if(t<2.1)showFlare(burst,bank,reduced?190:460,reduced?1:3)
+   return strength
+  }
   spill.position.z=centrePoint.z+T.MathUtils.lerp(z,165,rise)
   spill.color.copy(pink).lerp(outbound?gold:blue,rise)
   spill.intensity=(strength+(reduced?.06:1)*(.47*bank+1.9*centre))*2580000

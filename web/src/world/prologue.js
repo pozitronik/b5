@@ -1,6 +1,15 @@
 import {T,V,group} from '../render/model.js'
 import {parkedAurora} from '../flight/aurora.js'
 
+// Draw representative poses behind the opaque title. A material compile alone
+// misses textures, vertex arrays and shadow variants outside the first frustum.
+// At 10 s all three detailed fighters cross the lens. Finish on the opening
+// pose so neither the last preview nor its temporal history can leak through.
+export const previews={
+ full:[0,3.96,4,5.85,7.96,8,9.1,10,10.55,11.96,12,16.65,0],
+ short:[16.65,12]
+}
+
 export function prologue(space,camera,invalidate){
  const team=group(space)
  const fighters=[0,1,2].map(i=>parkedAurora(team,i))

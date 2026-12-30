@@ -1,5 +1,19 @@
 import {T,V} from './model.js'
 
+// The visible instances occupy a packed prefix, often a small fraction of
+// the station. Keep one contiguous upload per batch. Three clears ranges
+// after an upload, but a culled batch can still have a pending edit.
+function upload(matrices,first,last){
+ const start=first*16,end=(last+1)*16
+ const pending=matrices.updateRanges[0]
+ if(pending){
+  const stop=Math.max(end,pending.start+pending.count)
+  pending.start=Math.min(start,pending.start)
+  pending.count=stop-pending.start
+ }else matrices.addUpdateRange(start,end-start)
+ matrices.needsUpdate=true
+}
+
 // Project the two largest dimensions of each part. Keep a copy of the full
 // instance buffer, including off-screen parts, so the bounds never contract.
 export function detailController(root,camera,rotor,grid){
@@ -81,7 +95,7 @@ export function detailController(root,camera,rotor,grid){
    frustum.setFromProjectionMatrix(clip.multiplyMatrices(viewProjection,o.matrixWorld))
    const planes=frustum.planes
    const dst=o.instanceMatrix.array
-   let n=start,dirty=false
+   let n=start,first=total,last=-1
    for(let i=start;i<total;i++){
     const k=i*16
     const x=src[k+12]-eye.x,y=src[k+13]-eye.y,z=src[k+14]-eye.z
@@ -105,12 +119,14 @@ export function detailController(root,camera,rotor,grid){
     // and avoid a GPU buffer upload if the entire batch stayed unchanged.
     t=Math.fround(t)
     if(order[slot]===i&&sizes[slot]===t)continue
-    order[slot]=i;sizes[slot]=t;dirty=true
+    order[slot]=i;sizes[slot]=t
+    if(last<0)first=slot
+    last=slot
     for(let l=0;l<12;l++)dst[j+l]=src[k+l]*t
     dst[j+12]=src[k+12];dst[j+13]=src[k+13];dst[j+14]=src[k+14];dst[j+15]=1
    }
    o.count=n;o.visible=n>0
-   if(dirty)o.instanceMatrix.needsUpdate=true
+   if(last>=0)upload(o.instanceMatrix,first,last)
   }
  }
 }

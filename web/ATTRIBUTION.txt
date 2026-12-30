@@ -10,8 +10,8 @@ The Unlicense in the repository covers the project's own code. It does
 not grant rights in third-party content. The following credits describe
 the sources, changes and known terms for individual contributions.
 The asset catalog links these entries to models, textures and audio.
-Optional entries also document local editions. Absent assets use the
-project's procedural geometry, neutral textures or silent playback.
+Absent assets use the project's procedural geometry, neutral textures
+or silent playback.
 
 Babylon 5 Starfury SA-23E
 Model and textures by RedFox (https://sketchfab.com/RedFox20)
@@ -52,55 +52,73 @@ UVs, lighting, new paint, trim, flight clearances and collision fields.
 The four rotating braces are cut for the Cobra launch galleries at
 load time. The docking cross, window and tunnel rotate with the sphere.
 
-Alliance visitors, supplied as untextured STL files
-86mm_Sharlin0.9.stl by RobertJamesModels
-https://www.printables.com/model/187041
-https://cults3d.com/en/3d-model/game/babylon-5-minbari-sharlin-cruiser
-b5-whitestar-fdm-compatible.stl, Printables model 1222114
-https://www.printables.com/model/1222114
-The White Star author was not identified in the supplied file.
-Both ships are reoriented, centred, scaled, cleaned and smoothed, with
-distance meshes, baked sky visibility, collision grids and new procedural
-materials. No additional reuse rights are granted here. The redistribution
-terms and the White Star author's name could not be verified.
+Four ships from BadHaircut (BadQueenCreations) on Cults3D
+https://cults3d.com/en/users/BadQueenCreations
+The four source packs are credited under Creative Commons
+Attribution-NonCommercial-ShareAlike (CC BY-NC-SA). The simulator's
+mesh adaptations use CC BY-NC-SA 4.0 International.
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+https://cults3d.com/en/licenses
+The project reoriented and uniformly scaled the prints,
+welded vertices, prepared normals and two detail levels, baked sky
+visibility and generated collision grids. The simulator adds its own
+procedural paint, surface relief and lighting. The code license does
+not apply to these meshes.
+
+Minbari Sharlin Warcruiser by BadHaircut (BadQueenCreations)
+https://cults3d.com/en/3d-model/game/minbari-sharlin-warcruiser-2-versions
+models/sharlin.bin uses Sharlin_Warcruiser_1.stl, scaled to 1,600 m.
+The simulator adds blue and violet banding, recessed louvres and
+metallic fittings. CC BY-NC-SA.
+
+ISA White Star V4 by BadHaircut (BadQueenCreations)
+https://cults3d.com/en/3d-model/game/isa-white-star-v4-updated
+The listing credits Kier Darby for the original White Star file.
+http://homepage.eircom.net/~bcelestia/
+models/whitestar.bin uses ISA_Whitestar.stl, the complete ship,
+scaled to 258 m. The simulator adds marbled skin, a ventral emitter
+and luminous nacelles. CC BY-NC-SA.
+
+Narn G’Quan by BadHaircut (BadQueenCreations)
+https://cults3d.com/en/3d-model/game/narn-g-quan
+X3 model by Amras-Arfeiniel
+https://www.deviantart.com/amras-arfeiniel
+https://www.moddb.com/mods/babylon-5-x3-mod/downloads
+models/gquan.bin uses Gquan_update_v2_X3.stl, scaled to 1,400 m.
+The G’Tok uses new hull markings, window strips and animated lighting
+inside the three engines. CC BY-NC-SA.
+
+Centauri Primus Battleship by BadHaircut (BadQueenCreations)
+https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut
+High-resolution model by Fabio Passaro
+http://homepage.eircom.net/~bcelestia/
+models/primus.bin uses Primus_standard.stl, scaled to 735 m.
+The simulator adds separate component finishes, insignia, engine effects
+and breakup animation. Paint and lighting references include The Fall of
+Night and renders by Corvin Lee Hiller. CC BY-NC-SA.
 
 The Fall of Night (2259)
-The episode mix, radio images, cue data and cruiser meshes are optional.
 Babylon 5, season 2 episode 22 (1995). Written by J. Michael Straczynski,
 directed by Janet Greek. Music by Christopher Franke. Babylonian Productions
 and Warner Bros. Television. The episode extract provides the shot timings
 and English audio. Episode credits
 https://www.midwinter.com/lurk/credits/044.html
-The audio is a stereo conversion of the supplied mix, including dialogue,
-sound effects and music. The simulator renders the space action in 3D.
-The optional radio screens use the same supplied episode, including
-the pilots gathering at frames 1174–1306 and Sheridan's reactions
-at 4638–4665 and 6402–6433. The WebP sheets follow the episode clock.
+The simulator renders the space action in 3D. The standard build uses
+four files prepared from the supplied excerpt of the episode.
+  sounds/night.mp3 is a 48 kHz stereo conversion of the English mix
+  with dialogue, effects and Christopher Franke's score.
+  textures/night-comms.webp contains cropped speaker portraits and
+  reaction shots, including Sheridan at frames 4638–4665 and 6402–6433.
+  textures/night-scramble.webp contains the pilot ready-room inset
+  from frames 1174–1306.
+  sounds/night-signals.json provides timing, pose and audio level data
+  for the radio displays and ready-room sequence.
 The historical Starfuries carry a new procedural pilot model based on the
 helmet and suit visible in the episode. Their unmarked grey wing paint,
 wear variations and removal of the two monitors in the pilot's space
 are local modifications to RedFox's model for this sequence only.
 The Narn ship is G’Tok, a G’Quan-class heavy cruiser.
 The episode, performances and soundtrack belong to their rights holders.
-
-Centauri Primus Battleship by BadQueenCreations (BadHaircut)
-https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut
-High-resolution model by Fabio Passaro. The supplied license is Creative
-Commons Attribution-NonCommercial-ShareAlike (CC BY-NC-SA).
-The detailed simulator model uses Primus_standard.stl from the
-supplied archive, reoriented, scaled to 735 m, welded and painted.
-The distant mesh is a reduction of the same print. Paint and lighting
-references include The Fall of Night and renders by Corvin Lee Hiller.
-
-Narn G’Quan mesh by tyrellohr
-https://cults3d.com/en/3d-model/game/narn-regime-g-quan-heavy-cruiser
-Narn-GQuan-RC2.stl was reoriented, scaled and reduced for WebGL.
-Keep this mesh and its adaptations private pending redistribution permission.
-https://cults3d.com/en/licenses
-
-Both cruisers use locally generated ambient occlusion, collision volumes,
-hull colours, insignia, window strips, surface relief and breakup effects.
-Babylon 5 designs and marks remain with their respective rights holders.
 
 Babylon 5 (1994) menu logo, unmodified SVG from Wikimedia Commons
 https://commons.wikimedia.org/wiki/File:Babylon_5_1994_logo.svg

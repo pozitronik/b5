@@ -3,7 +3,7 @@ export const hasFrameLimit=mode=>mode==='limit'||mode==='sync-limit'
 // Keep one callback chain across setting changes. Refresh modes follow the
 // browser clock. The other modes submit independently, with at most two
 // outstanding frames and a timer to sleep between capped submissions.
-export function startFrames(tick,gl,setting,menu,limit=document.getElementById('fpsLimit')){
+export function startFrames(tick,gl,setting,menu,cinematic,limit=document.getElementById('fpsLimit')){
  const tasks=new MessageChannel(),queue=[]
  const post=()=>tasks.port2.postMessage(0)
  let mode,rate,pulses=0,due=0
@@ -20,7 +20,13 @@ export function startFrames(tick,gl,setting,menu,limit=document.getElementById('
    requestAnimationFrame(frame)
    return
   }
-  const next=setting.value
+  // During the title, present one camera pose per display refresh. Preserve
+  // slower settings and leave the user's unlocked flight setting untouched.
+  let next=setting.value
+  if(cinematic()){
+   if(next==='0')next='1'
+   else if(next==='limit')next='sync-limit'
+  }
   const fps=hasFrameLimit(next)?limit.valueAsNumber:0
   if(mode!==next||rate!==fps){
    reset()
@@ -59,7 +65,7 @@ export function startFrames(tick,gl,setting,menu,limit=document.getElementById('
    // Limit how much of a late timer can be made up on the next frame.
    if(!synced)due=Math.max(due,clock+period*.6)
   }
-  tick(now)
+  tick(now,stamp)
   if(synced)requestAnimationFrame(frame)
   else{
    const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)

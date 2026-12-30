@@ -77,6 +77,13 @@ class DistributionTest(unittest.TestCase):
                 self.assertIn(name, text)
             for name in ('data-asset="', 'src="assets/', 'href="style.css"', 'private/refs/'):
                 self.assertNotIn(name, text)
+            # The launcher shows a short credit panel. Standalone and Pages
+            # replace that panel with the full attribution and Three.js license.
+            for edition in (site.page_text("index.html", {}), text):
+                credits = edition.split('<details class="credits">', 1)[1].split('</details>', 1)[0]
+                for credit in ('BadHaircut', 'BadQueenCreations', 'Kier Darby', 'Amras-Arfeiniel',
+                               'Fabio Passaro', 'https://creativecommons.org/licenses/by-nc-sa/4.0/'):
+                    self.assertIn(credit, credits)
 
     def test_catalog_and_local_overrides(self):
         with sample_tree() as (public, local):

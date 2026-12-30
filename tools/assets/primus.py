@@ -4,19 +4,13 @@ The print has independent shells for the bridge, fittings, wings and engines.
 Identify those before removing sub-pixel parts and simplifying the distant mesh.
 All locations are metres in the simulator's +Y dorsal, +Z forward frame.
 """
-import hashlib
-import io
-from pathlib import Path
-import zipfile
 
 import fast_simplification
 import numpy as np
 import trimesh
 
-SOURCE = Path(__file__).resolve().parents[2] / 'private/refs/primus'
-NAME = 'Primus_standard.stl'
-# The shell and hardpoint measurements below are specific to this mesh.
-DIGEST = '7d01f29bd9c2e7ad069c7f42dc97d522b63ac9dd16e640e104dc2780e3eb0f36'
+from .hulls import clean, read_print
+
 CREDIT = ('Centauri Primus Battleship by BadQueenCreations (BadHaircut), '
           'high-resolution model by Fabio Passaro. CC BY-NC-SA. '
           'Scaled, oriented, cleaned and coloured for the Babylon 5 simulator. '
@@ -28,37 +22,6 @@ CREDIT = ('Centauri Primus Battleship by BadQueenCreations (BadHaircut), '
 SWATCHES = ('99425f', '893650', 'bbb4b2', '524a52', '797381', '383035', 'c79852',
             'a04561', 'a44b65', '713043', 'aab1b4', 'aca6a4', '8e3c5b', '8a394e',
             '33272c', '766b70')
-
-
-def read_print():
-    paths = [SOURCE / NAME, *sorted(SOURCE.glob('*.zip'))]
-    for path in paths:
-        if not path.is_file():
-            continue
-        if path.suffix == '.zip':
-            with zipfile.ZipFile(path) as archive:
-                entry = next((n for n in archive.namelist() if Path(n).name == NAME), None)
-                if not entry:
-                    continue
-                data = archive.read(entry)
-        else:
-            data = path.read_bytes()
-        if hashlib.sha256(data).hexdigest() == DIGEST:
-            return trimesh.load(io.BytesIO(data), file_type='stl', process=False)
-    raise FileNotFoundError(f'Place the original BadHaircut ZIP or its {NAME} in {SOURCE}')
-
-
-def clean(vertices, faces):
-    # Weld on the same 16-bit grid that will be displayed. A few microscopic
-    # facets collapse during packing and would otherwise spoil adjacent normals.
-    size = np.ptp(vertices, axis=0)
-    low = vertices.min(axis=0)
-    q = np.rint((vertices - low) * 65535 / size)
-    keys, inv = np.unique(q, axis=0, return_inverse=True)
-    m = trimesh.Trimesh(keys * size / 65535 + low, inv.reshape(-1)[faces], process=False)
-    m.update_faces(m.unique_faces() & m.nondegenerate_faces())
-    m.remove_unreferenced_vertices()
-    return m
 
 
 def coating(low, high):
@@ -110,7 +73,7 @@ def coating(low, high):
 
 
 def model(detailed=True):
-    raw = read_print()
+    raw = read_print('primus')
     p = (raw.vertices - raw.bounds.mean(axis=0))[:, [1, 2, 0]] * [-1, 1, -1]
     hull = clean(p * (735 / np.ptp(p[:, 2])), raw.faces)
     shell = trimesh.graph.connected_component_labels(hull.edges, node_count=len(hull.vertices))

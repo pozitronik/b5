@@ -689,14 +689,14 @@ export function defenceGrid(world,rotor,scale){
   elevator.position.y=-24.55+24.31*lift
   twins.quaternion.copy(port.quaternion).multiply(swivel.setFromAxisAngle(liftAxis,site.bearing*bearing))
   twins.position.set(0,12.4+elevator.position.y,6.34).applyQuaternion(twins.quaternion).add(port.position)
-  for(const {pivot,yaw} of heads)pivot.rotation.y=yaw*train
+  for(const {pivot,yaw} of heads)pivot.rotation.set(0,yaw*train,0,'YXZ')
  }
  function aimBank(rig,lift,train,enemy=null,t=0){
   const {port,pivot,barrels,struts,site:{type:i}}=rig
   if(i===2)pivot.position.y=-20.5+34.1*lift
   else if(i===1)pivot.position.z=-25+(25+seat)*lift
   else pivot.position.z=-33+41.8*lift
-  const lock=enemy?ease(t,167.2,169.73):0
+  const lock=enemy?(t===null?1:ease(t,167.2,169.73)):0
   const aim=lock?port.worldToLocal(enemy.clone()).sub(pivot.position).normalize():null
   const sweep=i===1?ease(t,161.9,166.9):0
   const yaw=(i===2?-pi/2:0)*(1-train)+train*T.MathUtils.lerp(
@@ -705,7 +705,7 @@ export function defenceGrid(world,rotor,scale){
   if(i===2)pivot.rotation.y=yaw
   barrels.rotation.set((i===2?-pi*.5:0)*(1-train)+train*pitch,i===2?0:yaw,0,'YXZ')
   let recoil=0
-  if(enemy)for(const [idx,start,count,interval] of volleys){
+  if(enemy&&t!==null)for(const [idx,start,count,interval] of volleys){
    if(idx!==i||t<start||t>start+count*interval+.46)continue
    const a=t-start-Math.min(count-1,Math.floor((t-start)/interval))*interval
    recoil+=ease(a,0,.043)*(1-ease(a,.043,Math.min(.41,interval)))
@@ -851,6 +851,30 @@ export function defenceGrid(world,rotor,scale){
  }
  function cycle(delta){inspect(last+delta)}
  function toggle(){if(!commanded(selection))selection.wanted=!selection.wanted}
+ function orderAll(value){
+  for(const site of sites)if(!commanded(site))site.wanted=value
+ }
+ function restAim(){
+  for(const {rig,progress} of sites)if(progress===1)actuate(rig,1,1,1)
+ }
+ // The replay has its own pointing timeline. In flight only fully raised,
+ // outward-facing batteries may acquire a target. Return a real muzzle.
+ function trainOn(site,point,round,out){
+  const {rig,progress,held}=site
+  if(progress<1||held)return false
+  const local=site.face.worldToLocal(out.copy(point))
+  if(local.z<.26*local.length())return false
+  if(site.type===3){
+   const {pivot,muzzles}=rig.heads[round%2]
+   const aim=pivot.parent.worldToLocal(out.copy(point)).sub(pivot.position)
+   pivot.rotation.set(-Math.asin(aim.y/aim.length()),Math.atan2(aim.x,aim.z),0,'YXZ')
+   pivot.localToWorld(out.copy(muzzles[Math.floor(round/2)%muzzles.length]))
+  }else{
+   aimBank(rig,1,1,point,null)
+   rig.barrels.localToWorld(out.copy(rig.tips[round%rig.tips.length]))
+  }
+  return true
+ }
  const viewUp=V(),focus=V(),orientation=new T.Matrix4()
  function survey(gap,dx,dy,eye,look){
   const {face,type,progress}=selection
@@ -932,5 +956,5 @@ export function defenceGrid(world,rotor,scale){
  }
  standby()
  return {move,fire,banks,twins,heads,sites,standby,deploy,reset,detail,contact,root:scene,turn,
-  inspect,cycle,toggle,flight,caption,readiness}
+  inspect,cycle,toggle,orderAll,trainOn,restAim,flight,caption,readiness}
 }

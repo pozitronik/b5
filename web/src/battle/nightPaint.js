@@ -108,6 +108,10 @@ export const primusDrives=[
  {x:83.300,z:-157.920,width:3.79,height:2.27,depth:6.044}
 ]
 
+// Measured on Gquan_update_v2_X3 after scaling to 1400 m. Each row is
+// the nozzle centre, depth of the lip and radius at the exit plane.
+export const narnDrives=[[0,29.55,-538.33,24.59],[-38.43,-36.68,-538.42,25.08],[38.43,-36.68,-538.42,25.08]]
+
 export function hullMaps(){
  return {...liveries(),plating:plating()}
 }
@@ -115,7 +119,7 @@ export function hullMaps(){
 const common=`
  varying vec3 hullPoint, hullNormal;
  varying float skyLight;
- uniform float burn;
+ uniform float burn,drive;
  uniform sampler2D skin, details;
  float hashN(vec2 p){
   vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -282,11 +286,11 @@ const centauri=`
 `
 const narnPaint=`
  vec3 body=texture2D(skin,vec2((z+768.)/1536.,x/768.)).rgb;
- float sweep=x+z;
- vec3 bridgePaint=texture2D(skin,vec2((x+568.)/1536.,(432.+sweep)/768.)).rgb;
+ float sweep=.77*x+z;
+ vec3 bridgePaint=texture2D(skin,vec2((.93*x+568.)/1536.,(432.+sweep)/768.)).rgb;
  // Bare drive train, coolant conduits and forward armature. Distinguish
  // the flat rear planes from the engine pods in the same drawings.
- float drive=1.-smoothstep(-296.,-289.,z);
+ float aft=1.-smoothstep(-296.,-289.,z);
  float backbone=(1.-smoothstep(-245.,-237.,z))*inside(x,87.,1.);
  float machinery=max(backbone,interval(z,-254.,-68.,1.)*inside(x,111.,1.));
  machinery=max(machinery,interval(z,-93.,157.,2.)*inside(x,59.,1.6));
@@ -309,7 +313,7 @@ const narnPaint=`
  steel=mix(steel,vec3(.325,.307,.289),clamps*forwardRails*.65);
  steel=mix(steel,vec3(.284,.036,.017)*(.96-.55*ridge),casing);
  steel*=1.-.43*inside(x,31.,1.)*forwardRails*(1.-clamps);
- float mounts=smoothstep(345.,350.,x)*interval(z,-151.,-64.,1.);
+ float mounts=smoothstep(385.,389.,x)*interval(z,-92.,49.,1.);
  float wrap=rib(z+314.,39.7,4.9,aa)*interval(z,-447.,-307.,1.);
  float collar=inside(z+453.,9.,aa)+inside(z+516.,8.,aa);
  vec3 driveMetal=mix(vec3(.106,.1,.102),vec3(.255,.267,.282),pipe);
@@ -317,21 +321,21 @@ const narnPaint=`
  driveMetal=mix(driveMetal,vec3(.298,.026,.012),wrap);
  driveMetal=mix(driveMetal,vec3(.19,.164,.148)*(1.-.67*ridge),collar);
  driveMetal*=1.-.48*inside(z+450.,3.,aa);
- steel=mix(steel,driveMetal,drive);
+ steel=mix(steel,driveMetal,aft);
  body=mix(body,steel,max(machinery,mounts));
  // Flying bridges rise above the hull, dropping nearly to deck height at
  // the tips. Use the bridge's own coordinate strip there, not the stern.
- float bridge=smoothstep(53.,61.,y)*smoothstep(-222.,-170.,z);
+ float bridge=smoothstep(55.,63.,y)*smoothstep(-175.,-139.,z);
  bridge=max(bridge,smoothstep(226.,270.,x)*smoothstep(9.,21.,y)*smoothstep(-11.,33.,sweep));
- bridge=max(bridge,smoothstep(347.,364.,x)*interval(z,-338.,-144.,1.));
+ bridge=max(bridge,smoothstep(386.,393.,x)*interval(z,-247.,-86.,1.));
  float cap=inside(x,18.,aa)*interval(z,-72.,155.,.5)*smoothstep(54.,58.,y);
  bridgePaint=mix(bridgePaint,vec3(.25,.032,.017)*(1.-.37*pipe),cap);
  float ladder=interval(z,71.,142.,.55)*inside(x,12.,.6)*cap;
  bridgePaint=mix(bridgePaint,vec3(.78,.69,.54),ladder*(1.-rib(z,9.,1.91,aa))*.8);
- float outer=interval(x,335.,390.,1.7)*interval(z,-224.,-143.,1.);
+ float outer=interval(x,387.,440.,1.7)*interval(z,-156.,-92.,1.);
  body=mix(body,bridgePaint,bridge);
  body=mix(body,vec3(.276,.035,.015)*(1.-.19*ridge),outer);
- body=mix(body,vec3(.099,.051,.036),outer*inside(x-361.,6.,.6)*rib(z+172.,15.,3.,aa));
+ body=mix(body,vec3(.099,.051,.036),outer*inside(x-414.,6.,.6)*rib(z+121.,15.,3.,aa));
  relief+=.11*wrap*machinery-.1*ridge*machinery;
  // Long set-back belt of viewport strips in the armoured hull seam.
  float rim=smoothstep(85.,138.,x)*(1.-bridge);
@@ -341,19 +345,38 @@ const narnPaint=`
  body=mix(body,mix(edge,vec3(.025,.024,.031),lip),belt);
  float pores=windows(vec2(z-.76*x,pt.y+2.),vec2(3.45,1.72),.54);
  light+=vec3(1.66,1.22,.86)*lip*belt*pores;
- light+=vec3(.68,.45,.22)*inside(y,1.8,aa)*smoothstep(360.,372.,x)*interval(z,-273.,-164.,.5)*pores;
+ light+=vec3(.68,.45,.22)*inside(y,1.8,aa)*smoothstep(395.,411.,x)*interval(z,-221.,-121.,.5)*pores;
  relief-=.28*lip*belt;
+
+ // The three recessed throats are about 20 m behind their lips. Illuminate
+ // the actual back walls first, then spill along the grooves on ignition.
+ if(z< -515.&&x<68.){
+  vec4 jet=pt.y>0.?jetUpper:jetLower;
+  vec2 delta=vec2(x,pt.y)-jet.xy;
+  float depth=z-jet.z;
+  float radius=mix(jet.w,19.5,smoothstep(0.,20.,depth));
+  float r=length(delta);
+  float cavity=interval(depth,-.2,20.3,aa)*inside(r,radius+.55,1.+aa);
+  float fins=.68+.32*cos(32.*atan(delta.y,delta.x+.0001));
+  float hot=smoothstep(17.,19.25,depth)*(1.-.54*smoothstep(9.,20.,r));
+  light+=cavity*(vec3(5.4,3.2,4.65)*drive*drive*hot+
+                    vec3(1.8,.96,.71)*ignition*fins*(1.-.62*hot));
+ }
 `
 
 export function alloy(narn,maps){
  const m=new T.MeshStandardMaterial({side:T.DoubleSide})
- const u={warp:{value:9999},burn:{value:0},skin:{value:narn?maps.gquan:maps.primus},details:{value:maps.plating}}
- if(!narn){
+ const u={warp:{value:9999},burn:{value:0},drive:{value:narn?0:.65},skin:{value:narn?maps.gquan:maps.primus},details:{value:maps.plating}}
+ if(narn){
+  u.ignition={value:0}
+  u.jetUpper={value:new T.Vector4(...narnDrives[0])}
+  u.jetLower={value:new T.Vector4(...narnDrives[2])}
+ }else{
   const [a,b]=primusDrives
   const jet=j=>({value:new T.Vector4(j.x,j.z,j.width,j.height)})
-  Object.assign(u,{drive:{value:.65},jetIn:jet(a),jetOut:jet(b),depths:{value:new T.Vector2(a.depth,b.depth)}})
+  Object.assign(u,{jetIn:jet(a),jetOut:jet(b),depths:{value:new T.Vector2(a.depth,b.depth)}})
  }
- m.customProgramCacheKey=()=>narn?'GQuan520':'Primus532'
+ m.customProgramCacheKey=()=>narn?'GQuanX3':'Primus532'
  m.userData.u=u
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,u)
@@ -367,7 +390,7 @@ export function alloy(narn,maps){
     transformed.z+=(f-1.)*${narn?`(-span-${depthGain}.0)`:'span'};
    `)
   if(!narn)s.vertexShader='attribute float finish; varying float coating;\n'+s.vertexShader.replace('skyLight=sky;', 'skyLight=sky; coating=finish;')
-  s.fragmentShader=(narn?'':'varying float coating; uniform vec4 jetIn,jetOut; uniform vec2 depths; uniform float drive;\n')+common+s.fragmentShader
+  s.fragmentShader=(narn?'uniform float ignition; uniform vec4 jetUpper,jetLower;\n':'varying float coating; uniform vec4 jetIn,jetOut; uniform vec2 depths;\n')+common+s.fragmentShader
    .replace('#include <color_fragment>',`
     #include <color_fragment>
     vec3 pt=hullPoint,n=abs(normalize(hullNormal));

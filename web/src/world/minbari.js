@@ -132,8 +132,10 @@ export function organicSkin(cruiser){
     glow+=vec3(1.9,1.07,.13)*core;
     float port=stripe(y-3.+.03*z,.29)*stripe(fract(z*.9)-.5,.25);
     glow+=vec3(.35,1.,1.35)*port*smoothstep(6.,12.,x)*step(z,-48.);
-    float drive=smoothstep(49.,55.,x)*smoothstep(38.,57.,z)*max(0.,shellNormal.z);
-    glow+=vec3(.1,1.32,2.9)*drive;
+    // The flat triangular exhausts are recessed at Z 16.49. The long
+    // spines above and below each nacelle extend another 33 metres aft.
+    float drive=stripe(z-16.49,.12)*stripe(x-54.59,2.34)*stripe(y+8.98,2.85);
+    glow+=vec3(.1,1.32,2.9)*drive*smoothstep(.67,.94,shellNormal.z);
     dye*=1.-.35*smoothstep(52.,57.,x);
    `}
    diffuseColor.rgb=dye*ao*(.92+.19*grain+.27*(stain.g-.5));

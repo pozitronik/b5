@@ -11,9 +11,9 @@ import subprocess
 import tempfile
 
 source=Path('private/refs/S02E22.mp4')
-out=Path('private/assets/textures')
+out=Path('web/assets/textures')
 out.mkdir(parents=True,exist_ok=True)
-signals=Path('private/assets/sounds/night-signals.json')
+signals=Path('web/assets/sounds/night-signals.json')
 signals.parent.mkdir(parents=True,exist_ok=True)
 # Four expressions from adjacent source frames. Crop rectangles are in
 # 256 x 192 viewing units. Each row stays inside one unbroken camera take.

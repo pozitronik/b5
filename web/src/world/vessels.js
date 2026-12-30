@@ -154,6 +154,7 @@ export function vessel(parent,kind){
   templates.set(kind,g)
  }
  const ship=templates.get(kind).clone()
+ ship.userData.transport=kind==='liner'||kind==='ferry'
  parent.add(ship)
  return ship
 }
@@ -161,6 +162,22 @@ export function contact(obj,id,label,size){
  const c={object:obj,id,label,radius:size,active:false,point:obj.position,att:obj.quaternion,velocity:V()}
  obj.visible=false
  return c
+}
+// Voxel hulls for imported ships, local cargo envelopes for the long
+// transports, and the combat radius for fighters. All inputs are in metres.
+const probe=V(),inverseShip=new T.Quaternion()
+export function touchesShip(c,p,clearance=0){
+ if(!c.active)return false
+ const radius=c.radius??9,scale=c.object?.scale.x??1
+ const d=p.distanceToSquared(c.point)
+ if(scale<=0||d>((2*radius+11)*scale)**2)return false
+ const hull=c.object?.userData
+ if(!hull?.contains&&!hull?.transport)return d<((radius+clearance)*scale)**2
+ probe.subVectors(p,c.point).applyQuaternion(inverseShip.copy(c.att).invert()).divideScalar(scale)
+ if(hull.contains)return hull.contains(probe)
+ if(clearance)return Math.abs(probe.z)<25&&Math.hypot(probe.x,probe.y)<14
+ return Math.abs(probe.z)<22&&Math.hypot(probe.x,probe.y)<5.4||
+  Math.abs(probe.z)<13&&Math.abs(probe.x)<9&&Math.abs(probe.y)<3.8
 }
 const motion=V(),up=V(0,1,0),origin=V(),attitude=new T.Matrix4()
 export function pilot(c,p,tangent,dt,bank=0){
