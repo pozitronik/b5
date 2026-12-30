@@ -48,11 +48,21 @@ export function layoutPass({scale,space,world,rotor,grid,renderer,updateDetail,l
   const shift=scale*displacement(p.x/scale,captureZ+p.z/scale,!rolling)
   return {p,shift,saved:p.z}
  })
- let sections
+ let sections,building
+ // Snapshot the full instance buffers in a single pass, then build one
+ // bulkhead at a time between frames, independent of the active view.
+ function advance(){
+  if(!building){
+   updateDetail(2160,1,false,true)
+   building=stationSections(rotor,scale)
+  }
+  const step=building.next()
+  if(step.done){sections=step.value;building=null}
+ }
  function hide(o){
   if(o.visible){hidden.push(o);o.visible=false}
  }
- return function drawLayout(spread,draw){
+ function drawLayout(spread,draw){
   const background=space.background,ambient=hemi.intensity,clipping=renderer.localClippingEnabled
   try{
    if(!spread){
@@ -60,11 +70,7 @@ export function layoutPass({scale,space,world,rotor,grid,renderer,updateDetail,l
     draw()
     return
    }
-   if(!sections){
-    // The previous frame can have a culled or repacked instance buffer.
-    updateDetail(2160,1,false,true)
-    sections=stationSections(rotor,scale)
-   }
+   while(!sections)advance()
    for(const o of space.children){
     if(o!==world&&o!==lamps&&!o.isLight)hide(o)
    }
@@ -92,6 +98,77 @@ export function layoutPass({scale,space,world,rotor,grid,renderer,updateDetail,l
    hidden.length=0
   }
  }
+ // Three's compile pass uses the renderer's current number of clipping
+ // planes. Prime each permutation with an empty offscreen pass, then link
+ // its materials asynchronously, without reparenting the real meshes.
+ async function compileSections(preview,target,frame){
+  const groups=new Map(),blank=new T.Scene()
+  sections.root.traverse(o=>{
+   if(!o.isMesh)return
+   const count=o.material.clippingPlanes?.length||0
+   if(!groups.has(count))groups.set(count,new T.Group())
+   groups.get(count).children.push(o)
+  })
+  const jobs=[]
+  for(const [count,objects] of groups){
+   await frame()
+   const previous=renderer.getRenderTarget(),planes=renderer.clippingPlanes
+   try{
+    drawLayout(1,()=>{
+     renderer.clippingPlanes=Array.from({length:count},()=>new T.Plane())
+     renderer.setRenderTarget(target)
+     renderer.render(blank,preview)
+     jobs.push(renderer.compileAsync(objects,preview,space))
+    })
+   }finally{
+    renderer.clippingPlanes=planes
+    renderer.setRenderTarget(previous)
+   }
+  }
+  await Promise.all(jobs)
+ }
+ // A single job runs after the opening, even if the pilot never enters
+ // the diagram. Never render a preview while another scene owns the hull.
+ drawLayout.prepare=async(camera,hdr,paused)=>{
+  async function frame(){
+   do{
+    await new Promise(requestAnimationFrame)
+    if(window.requestIdleCallback)await new Promise(resolve=>requestIdleCallback(resolve,{timeout:48}))
+   }while(paused())
+  }
+  while(!sections){
+   await frame()
+   if(!sections)advance()
+  }
+  const target=new T.WebGLRenderTarget(4,4,{type:hdr?T.HalfFloatType:T.UnsignedByteType})
+  // For direct rendering Three uses its display-target path for the
+  // canvas and XR. Match its tone mapping and output colour offscreen.
+  if(!hdr){target.isXRRenderTarget=true;target.texture.colorSpace=renderer.outputColorSpace}
+  const preview=camera.clone()
+  layoutCamera({progress:1,split:true},preview.position,preview.quaternion,preview,0)
+  preview.near=.1;preview.far=60000;preview.zoom=1;preview.updateProjectionMatrix()
+  try{
+   emblem()
+   await compileSections(preview,target,frame)
+   // Touch one section's buffers and textures per refresh.
+   const parts=sections.root.children
+   for(const current of parts){
+    await frame()
+    const previous=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate
+    try{
+     renderer.shadowMap.autoUpdate=false
+     renderer.setRenderTarget(target)
+     for(const part of parts)part.visible=part===current
+     drawLayout(1,()=>renderer.render(space,preview))
+    }finally{
+     for(const part of parts)part.visible=true
+     renderer.shadowMap.autoUpdate=shadows
+     renderer.setRenderTarget(previous)
+    }
+   }
+  }finally{target.dispose()}
+ }
+ return drawLayout
 }
 
 function visibleArm(phase){
@@ -100,9 +177,13 @@ function visibleArm(phase){
 }
 
 const five=stationNumeral()
-function chartEmblem(ctx,x,y,w){
- ctx.save()
- ctx.translate(x,y);ctx.scale(w/1000,w/1000)
+let chart
+function emblem(){
+ if(chart)return chart
+ chart=document.createElement('canvas')
+ chart.width=1012;chart.height=580
+ const ctx=chart.getContext('2d')
+ ctx.translate(6,6)
  const gold=ctx.createLinearGradient(0,0,0,567)
  gold.addColorStop(0,'#e4ac36');gold.addColorStop(.16,'#fff3ac')
  gold.addColorStop(.47,'#d29629');gold.addColorStop(.84,'#f7df83');gold.addColorStop(1,'#fff5c6')
@@ -110,14 +191,14 @@ function chartEmblem(ctx,x,y,w){
  ctx.fillStyle=gold;ctx.fill(five)
  // Reuse the lettering across the gold numeral, including its dark outline.
  ctx.drawImage(document.getElementById('emblem'),0,221,1000,107,0,221,1000,107)
- ctx.restore()
+ return chart
 }
 
 function cutaway(ctx,camera,W,H,scale,phase,state){
  const u=Math.min(W/1500,H/850)
  ctx.save()
  ctx.globalAlpha=T.MathUtils.smoothstep(state.progress,.67,1)
- chartEmblem(ctx,W-373*u,46*u,310*u)
+ ctx.drawImage(emblem(),W-375*u,44*u,314*u,180*u)
  const project=(x,y,z,rail)=>{
   const dz=displacement(x,z,rail)*state.spread
   const p=V(x*scale,y*scale,(z+dz-captureZ)*scale).project(camera)
@@ -160,7 +241,7 @@ function cutaway(ctx,camera,W,H,scale,phase,state){
  print('Epsilon III    /    Epsilon Eridani',55*u,H-83*u,16,'#b8ccdb',500)
  print('5 miles    ·    8,046.72 m',55*u,H-57*u,16,'#b8ccdb',500)
  ctx.textAlign='right'
- print('L   Return to previous view       F2   Views',W-54*u,H-42*u,16,'#b9d9e8',500)
+ print('L   Return to previous view       F2   Flight menu',W-54*u,H-42*u,16,'#b9d9e8',500)
  ctx.restore()
 }
 
@@ -187,7 +268,7 @@ export function layout(ctx,camera,W,H,scale,phase,state){
  ctx.textAlign='left'
  print('EPSILON III     /     INTERSTELLAR ALLIANCE',pad,H-unit(42),15,'#95baca',600)
  ctx.textAlign='right'
- print('L   Return to previous view       F2   Views',W-pad,H-unit(42),16,'#b9d9e8')
+ print('L   Return to previous view       F2   Flight menu',W-pad,H-unit(42),16,'#b9d9e8')
  ctx.globalAlpha=T.MathUtils.smoothstep(Math.abs(state.progress-.5),.16,.5)
  const project=(x,y,z)=>{
   const p=V(x*scale,y*scale,(z-captureZ)*scale).project(camera)

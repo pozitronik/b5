@@ -4,29 +4,15 @@ Run at the repository root with numpy, scipy, trimesh, embreex and
 fast-simplification. Only the compressed model files are needed at runtime.
 """
 from pathlib import Path
+import argparse
 import struct, gzip, io, zipfile
 import numpy as np
 from scipy import ndimage, sparse
 import trimesh
 from trimesh.ray.ray_pyembree import RayMeshIntersector
-import fast_simplification
+from .hulls import levels
 
-OUT=Path("web/assets/models/station.bin")
-MODELS=[("sharlin","86mm_Sharlin0.9.stl",1600,9),("whitestar","b5-whitestar-fdm-compatible.stl",258,1.8)]
-
-def read(name,length):
-    data=(Path("private/refs")/name).read_bytes()
-    tri=np.frombuffer(data,offset=84,dtype=[("normal","3f4"),("v","(3,3)f4"),("label","u2")])["v"]
-    # X runs nose to tail on both printers. Recenter *before* quantization
-    # as the Sharlin sits over 17 metres off the print origin.
-    xyz=tri.reshape(-1,3)[:,[1,2,0]].astype(float)
-    xyz-=(xyz.max(0)+xyz.min(0))/2
-    xyz*=length/np.ptp(xyz[:,2])
-    pos,inv=np.unique(xyz.round(3),axis=0,return_inverse=True)
-    m=trimesh.Trimesh(pos,inv.reshape(-1,3),process=False)
-    m.update_faces(m.nondegenerate_faces() & m.unique_faces())
-    m.remove_unreferenced_vertices()
-    return m
+MODELS = Path("web/assets/models")
 
 def smooth(m):
     # Split hard edges while averaging the normals on the organic curves.
@@ -176,22 +162,34 @@ def station_bow(buf):
     bow_contact(buf,bow,True)
     bow_contact(buf,collar,False)
 
-def run():
-    local=Path("private/assets/models")
-    local.mkdir(parents=True,exist_ok=True)
-    for ship,name,length,pitch in MODELS:
-        buf=io.BytesIO()
-        m=read(name,length)
-        rays=RayMeshIntersector(m)
-        store(buf,m,rays)
-        vertices,faces=fast_simplification.simplify(m.vertices.copy(),m.faces.astype(np.int32),target_count=10500)
-        lod=trimesh.Trimesh(vertices,faces,process=False)
-        store(buf,lod,RayMeshIntersector(lod))
-        collider(buf,m,pitch)
-        (local/(ship+".bin")).write_bytes(gzip.compress(buf.getvalue(),compresslevel=6,mtime=0))
-    buf=io.BytesIO()
-    station_bow(buf)
-    OUT.write_bytes(gzip.compress(buf.getvalue(),compresslevel=6,mtime=0))
-    print(OUT,OUT.stat().st_size)
-if __name__=="__main__":
-    run()
+def store_ship(buf, name, pitch):
+    detailed, distant = levels(name)
+    for mesh in (detailed, distant):
+        store(buf, mesh, RayMeshIntersector(mesh))
+    collider(buf, detailed, pitch)
+
+
+def save(name, buf):
+    MODELS.mkdir(parents=True, exist_ok=True)
+    out = MODELS / (name + '.bin')
+    temp = out.with_suffix('.bin.tmp')
+    temp.write_bytes(gzip.compress(buf.getvalue(), compresslevel=6 if name == 'station' else 7, mtime=0))
+    temp.replace(out)
+    print(out, out.stat().st_size)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--visitors-only', action='store_true')
+    group.add_argument('--station-only', action='store_true')
+    args = parser.parse_args()
+    if not args.station_only:
+        for name, pitch in [('sharlin', 9), ('whitestar', 1.8)]:
+            buf = io.BytesIO()
+            store_ship(buf, name, pitch)
+            save(name, buf)
+    if not args.visitors_only:
+        buf = io.BytesIO()
+        station_bow(buf)
+        save('station', buf)

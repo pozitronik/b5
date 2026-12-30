@@ -14,9 +14,9 @@
  const events={signal:keys.signal,capture:true}
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const start=performance.now()
- let skip=reduced.matches||mode==='off',painted=false,settleUntil,departed=null,hideHint
+ let skip=reduced.matches||mode==='off',preview=0,settleUntil,departed=null,hideHint
  const wait=setTimeout(()=>{
-  if(!painted)progress.textContent='Preparing station…'
+  if(departed===null)progress.textContent='Preparing station…'
  },5000)
  function dismiss(fadeIn=false){
   keys.abort()
@@ -28,7 +28,7 @@
  function requestSkip(){
   skip=true
   layer.classList.add('skip')
-  if(!painted)progress.textContent='Preparing station…'
+  if(departed===null)progress.textContent='Preparing station…'
  }
  layer.addEventListener('click',requestSkip,events)
  layer.addEventListener('pointermove',()=>{
@@ -54,19 +54,21 @@
  window.addEventListener('unhandledrejection',fail,{signal:keys.signal})
  window.b5Opening={
   fail,replay,
-  // First call warms up WebGL under the title. Start travelling on a later frame
-  // so compiling the first scene cannot run down the camera animation clock.
-  frame(t,preloaded){
+  get preparing(){return departed===null},
+  frame(t,preloaded,previews){
    if(skip||reduced.matches){dismiss();return}
-   if(!painted){painted=true;return mode==='short'?12:0}
    if(departed===null){
+    // One pose per frame keeps the title skippable while WebGL uploads.
+    // Start the camera clock only after the opening pose is back on screen.
+    const poses=mode==='short'?previews.short:previews.full
+    if(preview<poses.length)return poses[preview++]
     if(settleUntil===undefined){
-     progress.textContent=''
      // Give the background ship decoder a bounded head start. An optional
      // model that fails to load can never hold up the flight.
      settleUntil=t+1300
     }
     if(t-start<3550||(!preloaded&&t<settleUntil))return mode==='short'?12:0
+    progress.textContent=''
     layer.classList.add('depart')
     departed=t
    }

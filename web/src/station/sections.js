@@ -374,9 +374,9 @@ function bulkhead(g,index,r,gap){
   })
  }
 }
-function cutFaces(fixed,turn){
+function* cutFaces(fixed,turn){
  const faces=[]
- joints.forEach(({shell,rail,r,gap},i)=>{
+ for(const [i,{shell,rail,r,gap}] of joints.entries()){
   const parts=i?turn:fixed
   for(const sign of [-1,1]){
    const j=i+(sign<0?1:0)
@@ -405,6 +405,7 @@ function cutFaces(fixed,turn){
    tagStation(face,i?face:null)
    // Only extension pieces grow with the gap. Both Garden halves are rigid.
    if(shell!==gardenSeam)faces.push(face)
+   yield
    if(!i)continue
    const end=group(fixed[j].frame,0,spineHeight(rail),rail)
    if(sign<0)end.rotation.y=pi
@@ -417,11 +418,11 @@ function cutFaces(fixed,turn){
    }
    faces.push(end)
   }
- })
+ }
  return faces
 }
 
-export function stationSections(rotor,scale){
+export function* stationSections(rotor,scale){
  const root=group(),fixed=slices(root,true,scale),turn=slices(root,false,scale)
  root.name='Axial sections'
  root.position.z=-captureZ*scale;root.scale.setScalar(scale)
@@ -429,7 +430,8 @@ export function stationSections(rotor,scale){
  distribute(rotor.fixed,fixed,true)
  distribute(rotor.mooring,fixed,true)
  distribute(rotor,turn,false,rotor.bay.gear)
- const faces=cutFaces(fixed,turn)
+ yield
+ const faces=yield* cutFaces(fixed,turn)
  function set(amount){
   for(const pair of [fixed,turn])for(const part of pair)part.place(amount,rotor.rotation.z)
   for(const face of faces)face.scale.z=amount

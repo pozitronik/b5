@@ -77,6 +77,17 @@ def smoke(url, stubs=False):
             assert "RedFox" in page.locator(".credits").text_content()
             assert page.locator("#nightVolume").is_disabled() == ("sounds/night.mp3" not in expected)
             page.keyboard.press("F2")
+            assert page.get_by_role("tab").all_text_contents() == [
+                "Observation views", "Historical battles", "Battle simulation", "Station control",
+            ]
+            page.click("#simView")
+            page.click("#watchRaid")
+            page.keyboard.press("j")
+            page.keyboard.press("F2")
+            page.click("#simView")
+            assert page.locator("#joinRaid").inner_text() == "Resume fighter"
+            page.click("#endFight")
+            page.keyboard.press("F2")
             page.click("#nightView")
             page.click("#nightAction")
             page.wait_for_function("!nightBar.hidden && +nightSeek.value > 194.8")
@@ -99,6 +110,7 @@ def smoke(url, stubs=False):
             page.click("#fleetView")
             page.keyboard.press("v")
             page.keyboard.press("F2")
+            page.click("#simView")
             page.click("#watchFight")
             page.keyboard.press("r")
             page.click("#gear")

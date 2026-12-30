@@ -12,7 +12,7 @@ const wrap=a=>a-tau*Math.round(a/tau)
 // One berth, two one-way lanes and one shared throat. A clearance belongs
 // to the ship, not the clock. Don't strand a committed ship across a door.
 export function portTraffic(ships,settings){
- const queue=[],next=V(),direction=V(),yaw=new T.Quaternion()
+ const queue=[],next=V(),direction=V(),yaw=new T.Quaternion(),course=new T.Quaternion()
  let owner=null,selected=null,busy=false,wait=false,cleared=false,reason=''
  for(const [i,c] of ships.entries()){
   c.packs=c.object.children.filter(o=>o.userData.unload)
@@ -26,6 +26,7 @@ export function portTraffic(ships,settings){
  }
  function stage(c,state,time=0){c.stage=state;c.time=time}
  function remove(c){
+  c.diversion=null
   if(c===owner)owner=null
   if(c===selected)selected=null
   if(queue.includes(c))queue.splice(queue.indexOf(c),1)
@@ -101,35 +102,59 @@ export function portTraffic(ships,settings){
    pack.position.x=unload*52*f
   }
  }
- function step(dt,pos,guide,recovery,phase,alert,sealing){
+ // An uncommitted ferry peels away into the clear (+X, +Z) lane.
+ // Freeze its place in the schedule, then rejoin the same point and
+ // attitude. Ships inside the collar continue under the port interlock.
+ function divert(c,dt,raid){
+  if(raid&&!c.diversion&&c.active&&(
+   ['Requesting','Holding','Standby','Returning'].includes(c.stage)||
+   c.stage==='Cleared'&&c.time<15)){
+   if(c.stage==='Cleared')c.stage='Standby'
+   c.diversion={start:c.point.clone(),att:c.att.clone(),time:0,
+    route:V(2200,450+ships.indexOf(c)*350,3600)}
+  }
+  const d=c.diversion
+  if(!d)return false
+  d.time=T.MathUtils.clamp(d.time+(raid?dt:-dt),0,42)
+  const bank=ease(d.time,0,2.6)
+  next.copy(d.start).addScaledVector(d.route,ease(d.time,0,42))
+  direction.copy(d.route).multiplyScalar(raid?1:-1)
+  yaw.copy(c.att)
+  pilot(c,next,direction,dt)
+  course.copy(c.att).slerp(d.att,1-bank)
+  c.att.copy(yaw).rotateTowards(course,dt*1.6)
+  if(!d.time)c.diversion=null
+  return true
+ }
+ function step(dt,pos,guide,recovery,phase,alert,sealing,raid=false){
   const final=pos.z<570&&pos.z>0&&Math.hypot(pos.x,pos.y)<110
   const request=settings.portControl.checked&&(guide||final)
   const closed=alert===2||sealing
-  const reserved=request||final||recovery||alert>0||sealing
+  const reserved=request||final||recovery||alert>0||sealing||raid
   const level=+settings.liners.value
   ships.forEach((c,i)=>{
    if(!level||i>level){if(c.stage)remove(c);return}
    if(!c.stage){start(c,'Requesting');c.time=-i*3}
-   move(c,dt,phase,reserved,alert)
+   if(!divert(c,dt,raid))move(c,dt,phase,reserved,alert)
   })
-  if(!reserved&&!owner&&queue.length){
+  if(!reserved&&!owner&&queue.length&&!queue[0].diversion){
    owner=queue.shift();start(owner,'Cleared')
   }
   busy=!!owner&&['Cleared','Inbound','Departing','Outbound'].includes(owner.stage)
   wait=closed||request&&(busy||recovery)
   cleared=request&&!wait
-  reason=closed?'Port closed':alert?'Civilian hold':recovery?'Recovery':request?'Priority approach':''
+  reason=raid?'Civilian withdrawal':closed?'Port closed':alert?'Civilian hold':recovery?'Recovery':request?'Priority approach':''
  }
  function cycle(){
   const choices=[null,...ships.filter(c=>c.active)]
   selected=choices[(choices.indexOf(selected)+1)%choices.length]
  }
- function focus(){return selected??owner??queue[0]??ships.find(c=>c.active)}
+ function focus(){return selected??ships.find(c=>c.diversion)??owner??queue[0]??ships.find(c=>c.active)}
  function caption(){
   const ship=focus()
   if(!ship)return 'Traffic suspended   /   V  Resume'
   const q=queue.map(c=>c.label).join('  ›  ')
-  const action=ship.stage==='Unloading'&&ship.time>9?(ship.time<20?'Turning':'Loading'):ship.stage
+  const action=ship.diversion?(reason==='Civilian withdrawal'?'Withdrawing':'Returning to lane'):ship.stage==='Unloading'&&ship.time>9?(ship.time<20?'Turning':'Loading'):ship.stage
   return ship.label+'   /   '+action+(reason?'   ·   '+reason:'')+(q?'   /   Queue   '+q:'')+
    '\nB  Cycle ships   ·   '+(selected?'Tracking '+selected.label:'Auto track')+'   /   H  Hide   ·   V  Resume'
  }

@@ -5,7 +5,7 @@ import {gateCentre} from './orbit.js'
 import {vortex,emergence} from './arrival.js'
 import {throat} from './omega.js'
 import {portTraffic} from './portTraffic.js'
-import {contact,vessel,pilot,stow} from './vessels.js'
+import {contact,vessel,pilot,stow,touchesShip} from './vessels.js'
 
 const ease=T.MathUtils.smoothstep
 // Tint the freighter at the dark end of the well and clip outbound
@@ -44,7 +44,7 @@ export function operations(space,settings){
  const escort=[-1,1].map((s,i)=>make('fighter','escort'+i,'BRAVO '+(i+1),9))
  const port=portTraffic(ferries,settings)
  const rim=transitSurface(jumper.object)
- const next=V(),delta=V(),q=new T.Quaternion(),up=V(),along=V(0,0,1)
+ const next=V(),delta=V(),up=V(),along=V(0,0,1)
  let angle=0
  let clock=0,jumpTime=-17,energy=0
  let outbound=false,requested=false
@@ -88,23 +88,22 @@ export function operations(space,settings){
   jumper.object.scale.setScalar(jumper.transitScale*(1-ease(f,29,33.45)))
   pilot(jumper,next,delta.set(f*10,-22,-240-2*throat*dive/2.2).multiplyScalar(dir),dt)
  }
- function update(dt,pos,guide,conflict,wingRecovery,phase=0,alert=0,sealing=false){
+ function update(dt,pos,guide,conflict,wingRecovery,phase=0,alert=0,sealing=false,raid=false){
   clock+=dt
   angle=phase
   const t=clock
-  port.step(dt,pos,guide,wingRecovery,phase,alert,sealing)
+  port.step(dt,pos,guide,wingRecovery,phase,alert,sealing,raid)
   for(let i=0;i<3;i++){
    const c=patrol[i]
    if(!settings.ambientPatrol.checked){stow(c);continue}
    const a=t*.045-i*.026
    pilot(c,next.set((1460+i*34)*Math.cos(a),880+227*Math.sin(2*a)+19*i,-3230+5020*Math.sin(a)),delta.set(-1460*Math.sin(a),454*Math.cos(2*a),5020*Math.cos(a)),dt,.29*Math.sin(a))
   }
-  const v=settings.visitors.value
-  if(v==='both'||v==='white'){
+  if(available('fleet')){
    const a=t*.013
    pilot(white,next.set(-1880+900*Math.sin(a),-1910+190*Math.sin(a),-460+2950*Math.cos(a)),delta.set(900*Math.cos(a),190*Math.cos(a),-2950*Math.sin(a)),dt,-.16)
   }else stow(white)
-  if(v==='both'||v==='sharlin'){
+  if(available('sharlin')){
    const a=t*.0034
    pilot(cruiser,next.set(-4640+1030*Math.cos(a),3240+420*Math.sin(a),-2800+3430*Math.sin(a)),delta.set(-1030*Math.sin(a),420*Math.cos(a),3430*Math.cos(a)),dt,.025)
   }else stow(cruiser)
@@ -124,19 +123,22 @@ export function operations(space,settings){
   }
   pass(dt,conflict)
  }
- function blocked(p){
-  for(const c of tracks){
-   if(!c.active||p.distanceToSquared(c.point)>(c.radius*2+11)**2)continue
-   delta.subVectors(p,c.point).applyQuaternion(q.copy(c.att).invert())
-   if(c.transitScale<1)delta.divideScalar(c.transitScale)
-   if(c.object.userData.contains){
-    if(c.object.userData.contains(delta))return true
-   }else if(c.radius<10?delta.lengthSq()<169:Math.abs(delta.z)<25&&Math.hypot(delta.x,delta.y)<14)return true
-  }
+ function blocked(p,clearance=4){
+  for(const ship of tracks)if(touchesShip(ship,p,clearance))return true
   return false
  }
- function watch(id,eye,look,preferCruiser){
-  const ship=id==='fleet'?(white.active&&(!preferCruiser||!cruiser.active)?white:cruiser):(port.focus()??jumper)
+ function available(id){
+  if(id==='traffic')return +settings.liners.value>0
+  const v=settings.visitors.value
+  return v==='both'||v===(id==='fleet'?'white':'sharlin')
+ }
+ function watch(id,eye,look,follow){
+  const ship=id==='fleet'?white:id==='sharlin'?cruiser:(port.focus()??jumper)
+  if(ship.active&&follow?.ship===ship){
+   eye.copy(follow.eye).applyQuaternion(ship.att).add(ship.point)
+   look.copy(ship.att).multiply(follow.look)
+   return ship
+  }
   const centre=ship.active?ship.point:V(0,0,120)
   const r=ship.active?ship.radius:78
   if(ship===white)delta.set(-1.68,1.14,-1.34)
@@ -152,7 +154,8 @@ export function operations(space,settings){
    }
   }
   look.setFromRotationMatrix(new T.Matrix4().lookAt(eye,centre,up))
+  return ship.active?ship:null
  }
- return {tracks,port,update,reset,blocked,watch,transit,get energy(){return energy},
+ return {tracks,defenders:[white,cruiser,...patrol,...escort],port,update,reset,blocked,watch,available,transit,get energy(){return energy},
   get wait(){return port.wait},get cleared(){return port.cleared},get clock(){return clock}}
 }

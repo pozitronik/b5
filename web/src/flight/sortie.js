@@ -1,5 +1,7 @@
 import {T,V,group,pi,tau,canvas} from '../render/model.js'
 import {vessel,contact,stow,pilot} from '../world/vessels.js'
+import {incursion} from './raid.js'
+import {emergence} from '../world/arrival.js'
 import {parkedAurora} from './aurora.js'
 
 const speed=780,up=V(0,1,0),clamp=T.MathUtils.clamp
@@ -11,7 +13,7 @@ export function intercept(r,v,s){
  const divisor=Math.sqrt(d)-b
  return divisor>0?c/divisor:0
 }
-function pool(g){
+function pool(g,impactAt){
  // One cylinder stream for all pulses and incandescent debris, plus one
  // additive billboard batch for impact fireballs and muzzle flashes.
  const streak=new T.InstancedMesh(new T.CylinderGeometry(.3,1,1,6),new T.MeshBasicMaterial({toneMapped:false}),384)
@@ -61,10 +63,10 @@ function pool(g){
    clouds.push({point:point.clone(),r:r*(.08+.37*Math.random()),v,age:0,life:(big?1.65:.22)*(.27+Math.random()*.8),spark:i%3!==0})
   }
  }
- function fire(start,direction,inherited,target,side){
+ function fire(start,direction,inherited,target,side,muzzleSpeed=speed){
   if(pulses.length>102)return
-  const velocity=direction.clone().multiplyScalar(speed).add(inherited)
-  pulses.push({pos:start.clone(),velocity,side,target,life:1.95})
+  const velocity=direction.clone().multiplyScalar(muzzleSpeed).add(inherited)
+  pulses.push({pos:start.clone(),velocity,side,target,life:muzzleSpeed===speed?1.95:2.6})
  }
  function update(dt,ships,onHit,camera,level){
   streak.count=glare.count=0
@@ -81,15 +83,26 @@ function pool(g){
     }
    }
    b.life-=dt
+   // A burst can cross several hulls in a single frame. Stop each player
+   // bolt at the first obstruction, even if it was aimed at a raider.
+   if(b.side==='player'){
+    const until=Math.min(nearest,1),steps=Math.max(1,Math.ceil(len*until/2))
+    for(let j=0;j<=steps;j++){
+     const kind=impactAt(hit.lerpVectors(b.pos,end,until*j/steps))
+     if(!kind)continue
+     struck=kind
+     break
+    }
+   }
    if(struck){
     onHit(struck,b.side)
-    blast(struck.point,8,level)
+    blast(struck.point??hit,8,level)
    }
    if(b.life<=0||struck){pulses.splice(i,1);continue}
    b.pos.copy(end)
    tail.addScaledVector(b.velocity,-.025)
    const w=clamp(b.pos.distanceTo(camera.position)*.00148,.33,1.8)
-   trail(tail,b.pos,w,b.side==='red'?0xff3612:b.side==='player'?0x6aeaff:0xffb527)
+   trail(tail,b.pos,w,b.side==='red'?0xff3612:b.side==='player'?0x6aeaff:b.side==='fleet'?0xa6ff51:b.side==='grid'?0x459aff:0xffb527)
   }
   for(let i=clouds.length-1;i>=0;i--){
    const c=clouds[i]
@@ -112,38 +125,53 @@ function pool(g){
  }
  return {blast,fire,update,clear(){pulses.length=clouds.length=streak.count=glare.count=0}}
 }
-export function sortie(space,settings){
- const arena=group(space),fx=pool(arena)
+export function sortie(space,settings,station){
+ const arena=group(space),fx=pool(arena,station.impactAt)
  arena.visible=false
  const convoy=contact(vessel(arena,'liner'),'echo','HORIZON',14)
  const foes=Array.from({length:6},(_,i)=>contact(vessel(arena,'raider'),'red'+i,'RAIDER '+(i+1),11))
  const wing=[0,1].map(i=>contact(parkedAurora(arena,i),'delta'+i,'DELTA '+(i+2),9))
  const tracks=[convoy,...foes,...wing]
+ const raid=incursion(arena,settings,station,foes,wing)
+ let invading=false,objective=convoy
  for(const c of foes)c.hostile=true
  const player={active:false,point:V(),velocity:V(),radius:8}
+ const hits={enemy:0,ships:0,station:0}
  const r=V(),v=V(),p=V(),dir=V(),offset=V(),axis=V(0,0,-1)
  let time=0,kills=0,cool=0,flash=0,level=1,lastShot=-1,playing=false,outcome='',ending=0
  const centre=V(),course=V(-8,-1,-9),turn=new T.Matrix4()
- function start(){
+ function start(kind='escort'){
   stop()
+  invading=kind==='raid'
+  objective=invading?raid.station:convoy
   arena.visible=playing=true
   level=['cadet','standard','ace'].indexOf(settings.difficulty.value)
   time=0;kills=cool=flash=ending=0;lastShot=-1;outcome=''
+  hits.enemy=hits.ships=hits.station=0
   convoy.hp=100;player.hp=100
   foes.forEach((c,i)=>{c.hp=i<4+level?2+level:0;c.next=2+i*.69})
   wing.forEach((c,i)=>{c.next=.8+i*.23})
-  manoeuvre(0)
+  if(invading){
+   raid.start()
+   foes.forEach((c,i)=>{if(c.hp)c.hp+=4;c.next=12+i*.56})
+   raid.move(0,0)
+  }else manoeuvre(0)
  }
  function stop(){
+  if(invading)raid.stop()
+  invading=false
   arena.visible=player.active=playing=false
   outcome='';fx.clear();tracks.forEach(stow)
  }
  function join(pos,att){
-  if(!playing||outcome)start()
+  if(!playing||outcome)return
   player.active=true
-  const foe=foes.find(c=>c.hp>0)
-  pos.copy(centre).add(offset.set(63,37,240))
-  att.setFromRotationMatrix(turn.lookAt(pos,foe.point,up))
+  if(invading)raid.join(pos,p,time)
+  else{
+   pos.copy(centre).add(offset.set(63,37,240))
+   p.copy(foes.find(c=>c.active).point)
+  }
+  att.setFromRotationMatrix(turn.lookAt(pos,p,up))
  }
  function manoeuvre(dt){
   centre.set(850,170,1260).addScaledVector(course,time)
@@ -164,9 +192,9 @@ export function sortie(space,settings){
    pilot(wing[i],p,dir,dt,-.33)
   }
  }
- function lead(from,velocity,target){
+ function lead(from,velocity,target,muzzleSpeed=speed){
   r.subVectors(target.point,from);v.subVectors(target.velocity,velocity)
-  return r.addScaledVector(v,intercept(r,v,speed)).normalize()
+  return r.addScaledVector(v,intercept(r,v,muzzleSpeed)).normalize()
  }
  function closest(pos){
   let best,range=Infinity
@@ -175,41 +203,52 @@ export function sortie(space,settings){
  }
  function damage(t,source){
   if(outcome)return
+  if(typeof t==='string'){
+   if(t==='ships'||t==='station')hits[t]++
+   return
+  }
+  if(source==='player')hits.enemy++
   if(t===player){
    if(settings.damage.checked){player.hp=Math.max(0,player.hp-[3,7,11][level]);flash=1}
-  }else if(t===convoy){
-   convoy.hp=Math.max(0,convoy.hp-[1.1,1.65,2.4][level])
+  }else if(t===objective){
+   objective.hp=Math.max(0,objective.hp-[1.1,1.65,2.4][level])
   }else{
-   t.hp-=source==='player'?1:player.active?.17:.43
+   t.hp-=source==='player'?1:invading?(source==='fleet'?.78:source==='grid'?.55:.36):player.active?.17:.43
    if(t.hp<=0&&source==='player')kills++
   }
   if(t.hp<=0&&t!==player){
-   stow(t);fx.blast(t.point,49,+settings.effectsWar.value,true)
+   if(t!==raid.station)stow(t)
+   fx.blast(t.point,49,+settings.effectsWar.value,true)
   }
   if(player.hp<=0)outcome='FIGHTER DISABLED'
-  else if(convoy.hp<=0)outcome='TRANSPORT LOST'
-  else if(!foes.some(c=>c.active))outcome='CONVOY SECURE'
+  else if(objective.hp<=0)outcome=invading?'DEFENCE BREACHED':'TRANSPORT LOST'
+  else if(!foes.some(c=>c.hp>0))outcome=invading?'STATION SECURE':'CONVOY SECURE'
  }
  function update(dt,pos,velocity,att,trigger,camera){
   if(!playing)return
   player.point.copy(pos);player.velocity.copy(velocity)
   flash=Math.max(0,flash-dt*3)
   if(!outcome){
-   time+=dt;manoeuvre(dt)
-   if(time>65)outcome='ESCORT COMPLETE'
+   time+=dt
+   if(invading){
+    raid.move(time,dt)
+    raid.engage(time,closest,lead,fx)
+   }else manoeuvre(dt)
+   if(time>65)outcome=invading?'RAID REPELLED':'ESCORT COMPLETE'
    for(let i=0;i<foes.length;i++){
     const c=foes[i]
     if(!c.active||c.next>time)continue
-    const t=player.active&&(i%2===0||pos.distanceTo(c.point)<115)?player:convoy
-    dir.copy(lead(c.point,c.velocity,t))
+    const t=player.active&&(!invading||pos.distanceTo(c.point)<1250)&&(i%2===0||pos.distanceTo(c.point)<115)?player:objective
+    const rate=invading?1210:speed
+    dir.copy(lead(c.point,c.velocity,t,rate))
     dir.addScaledVector(offset.randomDirection(),.012+Math.random()*.041).normalize()
-    fx.fire(c.point,dir,c.velocity,t,'red')
+    fx.fire(c.point,dir,c.velocity,t,'red',rate)
     if(+settings.effectsWar.value>0)fx.blast(c.point,3,0)
     c.next=time+[2.36,1.82,1.27][level]*(.8+.48*Math.random())
    }
    for(let i=0;i<2;i++){
     const c=wing[i],t=closest(c.point)
-    if(c.next>time||!t)continue
+    if(c.next>time||!t||invading&&t.point.distanceToSquared(c.point)>1400**2)continue
     dir.copy(lead(c.point,c.velocity,t)).addScaledVector(offset.randomDirection(),.018).normalize()
     fx.fire(c.point,dir,c.velocity,t,'ally')
     if(+settings.effectsWar.value>0)fx.blast(c.point,3,0)
@@ -231,10 +270,15 @@ export function sortie(space,settings){
     }
     cool=.152
    }
-  }else ending+=dt
+  }else{
+   ending+=dt
+   if(invading)raid.withdraw(dt,ending)
+  }
   fx.update(dt,foes,damage,camera,+settings.effectsWar.value)
+  if(invading&&outcome&&ending===0)raid.stop()
  }
  function shot(camera){
+  if(invading)return raid.shot(camera,time,!!outcome)
   const focus=foes.find(c=>c.active)??wing[0]
   const i=outcome?4:Math.floor(time/6)%4
   const t=time%6
@@ -268,7 +312,7 @@ export function sortie(space,settings){
    c.fillStyle=red;c.fillRect(0,0,w,h)
   }
   if(!watch){
-   for(const t of [convoy,...foes]){
+   for(const t of [objective,...foes]){
     if(!t.active)continue
     const [x,y,edge]=project(t.point)
     c.strokeStyle=t.hostile?'#ff825f':'#68ffdc'
@@ -293,13 +337,20 @@ export function sortie(space,settings){
    c.beginPath();c.arc(w/2,h/2,7*scale,0,tau);c.stroke()
   }
   c.translate(w/2,watch?h*.865:h*.074);c.scale(scale,scale)
-  c.fillStyle='#020911c9';c.fillRect(-228,-24,456,54)
+  c.fillStyle='#020911dc';c.fillRect(-264,-24,528,player.active?75:54)
   c.textAlign='center';c.fillStyle=outcome?'#ffca85':'#aaf6ff';c.font='bold 15px Consolas, monospace'
-  const alive=foes.filter(t=>t.active).length
-  c.fillText(outcome||('HORIZON  '+Math.ceil(convoy.hp)+'%    /    '+alive+' RAIDERS    /    '+(watch?'ESCORT':('HULL  '+player.hp+'%'))),0,-3)
+  const alive=foes.filter(t=>t.hp>0).length
+  const state=invading&&time<emergence?'JUMP POINT OPENING':alive+' RAIDERS'
+  const status=watch?(invading?'DEFENCE':'ESCORT'):('HULL  '+player.hp+'%')
+  c.fillText(outcome||(objective.label+'  '+Math.ceil(objective.hp)+'%    /    '+state+'    /    '+status),0,-3)
   c.font='13px Consolas, monospace';c.fillStyle='#ffce92'
-  c.fillText(outcome?'Kills  '+kills+'    R  Reset    F2  Fly again':watch?'J  Take control    V  Resume flight':'Z / Mouse 1  Fire    Y  Target nearest    Kills  '+kills,0,18)
+  c.fillText(outcome?'Kills  '+kills+'    R  Reset    F2  Fly again':watch?'J  Take control    F2  Flight menu':'Z / Mouse 1  Fire    Y  Target nearest    Kills  '+kills,0,18)
+  if(player.active){
+   c.fillStyle=hits.ships||hits.station?'#ff9880':'#b1c5d6'
+   c.fillText('ENEMY HITS  '+hits.enemy+'    /    FRIENDLY SHIPS  '+hits.ships+'    /    STATION  '+hits.station,0,39)
+  }
   c.restore()
  }
- return {start,join,stop,shot,paint,update,tracks,closest,get active(){return playing},get flying(){return player.active},get result(){return outcome},get time(){return time},get kills(){return kills}}
+ return {start,join,stop,shot,paint,update,tracks,closest,arena,hits,
+  get kind(){return invading?'raid':'escort'},get raiding(){return invading&&!outcome},get active(){return playing},get flying(){return player.active},get result(){return outcome},get time(){return time},get kills(){return kills}}
 }

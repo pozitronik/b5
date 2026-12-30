@@ -217,7 +217,7 @@ with sync_playwright() as pw:
         elif final:name+='-final'
         elif review:name+='-review'
         title='Babylon 5 | The Fall of Night | WebGL 2 | 4K'+(' | Shot guide' if review else '')
-        credit='Local fan simulation. Source audio from the supplied S02E22 cut. Adapted models by RedFox (CC BY 4.0), Stephan and DavidBogaerts (CC BY-NC 4.0), tyrellohr (G’Quan) and BadQueenCreations / Fabio Passaro (Primus, CC BY-NC-SA). See web/ATTRIBUTION.txt.'
+        credit='Local fan simulation. Source audio from the supplied S02E22 cut. Adapted models by RedFox (CC BY 4.0), Stephan and DavidBogaerts (CC BY-NC 4.0), BadHaircut / BadQueenCreations with Amras-Arfeiniel (G’Quan, CC BY-NC-SA) and Fabio Passaro (Primus, CC BY-NC-SA). See web/ATTRIBUTION.txt.'
         chapters=[]
         seek=[]
         sound=['-map','1:a:0']

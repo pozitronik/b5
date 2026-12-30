@@ -28,9 +28,11 @@ async function soundtrack(){
 function engagement(context){
  const {pos,att,vel,spin,engines,inputs}=context
  const shots=[],hits=[]
- let next=0,hostile=0,cooldown=0,hitTime=-1,hp=100,score=0
+ const score={enemy:0,ships:0,station:0}
+ let next=0,hostile=0,cooldown=0,hitTime=-1,hp=100
  function clear(){
-  next=hostile=cooldown=0;hitTime=-1;hp=100;score=0;shots.length=hits.length=0
+  next=hostile=cooldown=0;hitTime=-1;hp=100;shots.length=hits.length=0
+  score.enemy=score.ships=score.station=0
  }
  function spawn(stage,t){
   clear()
@@ -74,10 +76,19 @@ function engagement(context){
    const n=Math.max(1,Math.ceil(b.distanceTo(a)/3)),q=V()
    for(let k=1;k<=n;k++){
     q.lerpVectors(a,b,k/n)
-    if(bolt.friend&&p.contains(q)){
-     struck=true;score++;hitTime=t
-     hits.push({t,q:P.worldToLocal(q.clone())})
-     break
+    if(bolt.friend){
+     if(p.contains(q)){
+      struck=true;score.enemy++;hitTime=t
+      hits.push({t,q:P.worldToLocal(q.clone())})
+      break
+     }
+     const kind=context.impactAt(q)
+     if(kind){
+      struck=true
+      if(kind==='station'||kind==='ships')score[kind]++
+      hits.push({t,point:q.clone()})
+      break
+     }
     }
     if(!bolt.friend&&pos.distanceToSquared(q)<64){
      struck=true
@@ -94,7 +105,7 @@ function engagement(context){
   for(let i=hits.length-1;i>=0;i--){
    const h=hits[i]
    if(t-h.t>.74)hits.splice(i,1)
-   else fx.burst(P.localToWorld(h.q.clone()),t-h.t,16,14+i,.74)
+   else fx.burst(h.point??P.localToWorld(h.q.clone()),t-h.t,h.point?7:16,14+i,.74)
   }
  }
  function hud(c,W,H,t,camera,track){
@@ -109,7 +120,9 @@ function engagement(context){
   c.stroke()
   c.font='600 13px Consolas,monospace';c.textAlign='center'
   c.shadowBlur=4;c.shadowColor='#000';c.fillStyle=hp<30?'#ff7358':'#92fff4'
-  c.fillText('HULL '+hp+'%    /    HITS '+score+'    /    '+Math.round(vel.length())+' M/S',0,-y*.61)
+  c.fillText('HULL '+hp+'%    /    ENEMY HITS '+score.enemy+'    /    '+Math.round(vel.length())+' M/S',0,-y*.61)
+  c.fillStyle=score.ships||score.station?'#ff9880':'#b1c5d6'
+  c.fillText('FRIENDLY SHIPS '+score.ships+'    /    STATION '+score.station,0,-y*.61+18)
   if(!hp)c.fillText('FIGHTER DISABLED    /    J  RETURN TO FILM',0,-41)
   else if(t>=ceaseFire)c.fillText('CEASE FIRE',0,-41)
   else if(track?.active){
@@ -124,7 +137,7 @@ function engagement(context){
   }
   c.restore()
  }
- return {spawn,clear,fire,hud,get alive(){return hp>0}}
+ return {spawn,clear,fire,hud,score,get alive(){return hp>0}}
 }
 
 export function historicalBattle(context){
@@ -234,7 +247,10 @@ export function historicalBattle(context){
   $('nightLoad').textContent='Preparing battle…'
   try{
    await prepare()
-   if(!menu.open||$('archive').hidden)return
+   if(!menu.open||$('cameras').hidden||$('archive').hidden){
+    $('nightLoad').textContent=summary
+    return
+   }
    context.before()
    snapshot={values:[pos,att,vel,spin,engineForce,engineTurn,camera.position,camera.quaternion].map(o=>[o,o.clone()]),
     fov:camera.fov,zoom:camera.zoom,near:camera.near,far:camera.far,shadow:renderer.shadowMap.enabled}
@@ -385,8 +401,13 @@ export function historicalBattle(context){
   bar.classList.toggle('quiet',quiet)
   if(inputs.nightPortraits.checked&&!hide)drawComms(ctx,W,H,clock,film&&guide,quiet?null:bar)
  }
- return {start,stop,tick,event,seek,pause,switchMode,
+ function friendly(q){
+  if(stage.n.contains(q))return true
+  for(const {track,o} of stage.wing.all)if(track.active&&q.distanceToSquared(track.point)<(track.radius*o.scale.x)**2)return true
+  return false
+ }
+ return {start,stop,tick,event,seek,pause,switchMode,friendly,hits:escort.score,
   zoom(delta){userZoom=clamp(userZoom*Math.exp(-.0016*delta),.44,10)},
-  blocked:q=>stage.p.contains(q)||stage.n.contains(q)||stage.pierBreak.contact(q),
+  blocked:q=>stage.p.contains(q)||friendly(q)||stage.pierBreak.contact(q),
   get active(){return live},get mode(){return mode},get time(){return clock},get paused(){return paused},get stage(){return stage}}
 }

@@ -26,7 +26,47 @@ with sync_playwright() as p:
   route.fulfill(content_type="text/javascript",body=Path("web/src/main.js").read_text(encoding='utf-8-sig')+"""
  import {projectExit,throat} from './world/omega.js'
  import {launchRadius,launchZ,vaneCount,vaneRadius,supportRings,finZ,cargo} from './station/profile.js'
+ import {shipModel} from './render/packed.js'
+ import {narnDrives} from './battle/nightPaint.js'
+ import {hasAsset as installed} from './assets.js'
  window.test={
+ async hulls(){
+  // Check the actual packed LODs. Missing assets legitimately use the stubs.
+  const checked=[],material=new T.MeshBasicMaterial({side:T.DoubleSide})
+  function check(ok,ship){if(!ok)throw Error('Hull alignment: '+ship)}
+  function depth(g,x,y,z){
+   const ray=new T.Raycaster(V(x,y,z),V(0,0,-Math.sign(z)))
+   return ray.intersectObject(new T.Mesh(g,material))[0]?.point.z
+  }
+  for(const [id,name,length] of [['ranger','whitestar',258],['minbari','sharlin',1600]]){
+   if(!installed('models/'+name+'.bin'))continue
+   const ship=ops.tracks.find(c=>c.id===id).object
+   const contains=ship.userData.contains
+   const levels=ship.children.find(o=>o.isLOD).levels
+   check(levels.length===2,name)
+   for(const {object:{geometry:g}} of levels){
+    g.computeBoundingBox()
+    check(Math.abs(g.boundingBox.getSize(V()).z-length)<1,name)
+    if(name==='whitestar')for(const x of [-54.59,54.59]){
+     check(Math.abs(depth(g,x,-9,150)-16.493)<.05&&contains(V(x,-9,16.49)),name)
+    }
+   }
+   if(name==='sharlin')check(contains(V(0,710,155))&&!contains(V(0,710,-350)),name)
+   checked.push(name)
+  }
+  if(installed('models/gquan.bin')){
+   const {near,far,contains}=await shipModel('gquan')
+   for(const g of [near,far])for(const [x,y,z] of narnDrives){
+    const back=depth(g,x,y,-800)
+    check(Math.abs(back-z-20)<1&&contains(V(x,y,back)),'G’Quan throat')
+    for(const side of [-1,1])check(Math.abs(depth(g,x+side*25,y,-800)-z)<1.5,'G’Quan lip')
+   }
+   check(contains(V(423,0,-124))&&!contains(V(140,0,-610)),'G’Quan wingtips')
+   checked.push('gquan')
+  }
+  material.dispose()
+  return checked
+ },
  dimensions(){
   // Read the actual end caps and fin tips, including fittings too small to
   // survive distance culling. A rotated instance's bounding box can overstate
@@ -74,6 +114,82 @@ with sync_playwright() as p:
    if(Math.abs(length-8046.72)>.01||Math.abs(span-2490.41)>.01)throw Error('Station size '+length+' by '+span)
    return {length,span,radialRows:radial.map(row=>row.length)}
   }finally{updateDetail(view.height,+$('detail').value)}
+ },
+ raid(){
+  const angle=rotor.rotation.z,dt=.05
+  const {liners,visitors}=inputs
+  const old=[liners.value,visitors.value]
+  function check(ok,label){if(!ok)throw Error(label)}
+  function step(seconds){
+   for(let i=0;i<seconds/dt;i++){
+    ops.update(dt,pos,false,battle.raiding,false,rotor.rotation.z+dt*omega,condition.level,rotor.gates.fraction>0,battle.raiding)
+    turnHull(dt)
+    condition.step(dt,pos,-1,ops.port.busy)
+    grid.flight(dt)
+    battle.update(dt,pos,vel,att,false,camera)
+   }
+  }
+  try{
+   reset();liners.value='2';visitors.value='both'
+   const home=pos.clone(),raiders=battle.tracks.filter(c=>c.hostile)
+   grid.orderAll(true);step(3)
+   check(grid.sites.every(s=>s.wanted&&(s.progress||s.held)),'Manual deployment')
+   grid.orderAll(false);step(3)
+   check(grid.sites.every(s=>!s.progress),'Manual retraction')
+   condition.dispatch();step(23)
+   check(!condition.queued&&condition.level===0&&rotor.bay.contacts.every(c=>c.active),'Independent launch')
+   condition.set(1)
+   const civilian=ops.tracks.find(c=>c.stage==='Holding')
+   const start=civilian.point.clone()
+   launchScenario('raid',false);step(4)
+   check(!raiders.some(c=>c.active)&&condition.level===2&&battle.raiding,'Early incursion')
+   check(civilian.diversion&&civilian.point.distanceTo(start)>50,'Civilian withdrawal')
+   step(5)
+   check(raiders.filter(c=>c.active).length>=4,'No emergence')
+   const health=raiders.map(c=>c.hp)
+   step(12)
+   check(raiders.some((c,i)=>c.hp<health[i]),'No defensive fire')
+   startObserver('guns')
+   check(battle.raiding&&pos.equals(home),'Inspection interrupted raid')
+   const time=battle.time
+   launchScenario('raid',true)
+   check(!pos.equals(home)&&!observer&&battle.flying&&battle.time===time,'Pilot handoff restarted raid')
+   endSimulation()
+   check(!battle.active&&condition.level===1&&battle.tracks.every(c=>!c.active),'Readiness restoration')
+   step(22)
+   check(!civilian.diversion&&civilian.point.distanceTo(start)<.1,'Ferry did not return')
+   launchScenario('raid',false)
+   condition.set(0);endSimulation()
+   check(condition.level===0,'Manual override lost')
+   return {elapsed:time,raiders:health.filter(h=>h>0).length}
+  }finally{
+   liners.value=old[0];visitors.value=old[1];rotor.rotation.z=angle;reset()
+  }
+ },
+ playerShots(){
+  const assist=inputs.assist.checked
+  function fire(origin,aim,frames,dt){
+   pos.copy(origin)
+   att.setFromRotationMatrix(new T.Matrix4().lookAt(pos,aim,V(0,1,0)))
+   for(let i=0;i<frames;i++)battle.update(dt,pos,vel,att,i===0,camera)
+  }
+  try{
+   reset();inputs.assist.checked=false
+   launchScenario('escort',true)
+   const ship=battle.tracks.find(c=>c.id==='echo')
+   fire(ship.point.clone().add(V(0,0,40)),ship.point,5,.05)
+   const hits=battle.hits
+   if(hits.ships!==2||hits.station||hits.enemy||ship.hp!==100)throw Error('Transport hits '+JSON.stringify(hits))
+   fire(V(680,0,-2180),V(0,0,-2180),12,.05)
+   if(hits.ships!==2||hits.station!==2||hits.enemy||battle.kills)throw Error('Station hits '+JSON.stringify(hits))
+   const enemy=battle.tracks.find(c=>c.hostile&&c.active)
+   fire(enemy.point.clone().add(V(0,0,21)),enemy.point,1,.022)
+   if(hits.enemy!==2||hits.ships!==2||hits.station!==2)throw Error('Raider hits '+JSON.stringify(hits))
+   const saved={...hits}
+   launchScenario('raid',true)
+   if(Object.values(battle.hits).some(Boolean))throw Error('Scores carried into raid')
+   return saved
+  }finally{inputs.assist.checked=assist;reset()}
  },
  stationOps(){
   const phase=rotor.rotation.z,dt=.05,alert=condition
@@ -370,7 +486,8 @@ with sync_playwright() as p:
     throw Error('Orbital scale or camera range')
   if(grid.root.parent!==world||grid.twins.visible||grid.banks.some(b=>b.pivot.visible))
     throw Error('Grid failed to return to standby')
-  const bad=cameraViews.filter(([id,_,...coords])=>coords.length&&blocked(V(...coords))).map(a=>a[0])
+  // The lookout is inside C&C. All movable exterior views must start clear.
+  const bad=cameraViews.filter(([id,_,...coords])=>id!=='watch'&&coords.length&&blocked(V(...coords))).map(a=>a[0])
   if(bad.length)throw Error('Camera starts in collision: '+bad)
   if(!gateContact(gateCentre.clone().add(V(0,770,0)))||gateContact(gateCentre))throw Error('Gate collision')
   for(let i=0;i<4;i++)for(let j=-3;j<=3;j++)for(const s of [-1,1]){
@@ -888,13 +1005,39 @@ with sync_playwright() as p:
  testFree(){
   freeEye.copy(gateCentre)
   const pose=this.viewState().pose
-  key.add('KeyW');flyCamera(.06,.1,.1);key.clear()
-  return freeEye.distanceTo(gateCentre)>1&&!arrival.active&&!this.viewState().pose.some((v,i)=>pose[i]!==v)
+  key.add('KeyW');flyCamera(.06,.1,.1)
+  if(freeEye.distanceTo(gateCentre)<=1||arrival.active)throw Error('Free gate aperture')
+  key.add('ShiftLeft')
+  const move=(start,end,n)=>{
+   freeEye.copy(start)
+   freeLook.setFromRotationMatrix(new T.Matrix4().lookAt(start,end,V(0,1,0)))
+   for(let j=0;j<n;j++)flyCamera(.06,0,0)
+   if(lensBlocked(freeEye,false))throw Error('Camera left inside hull')
+  }
+  try{
+   move(pos.clone().add(V(0,0,13)),pos,3)
+   if(freeEye.z<pos.z+10||freeEye.z>=pos.z+12)throw Error('Boost through own Starfury')
+   move(V(780,0,-2100),V(0,0,-2100),48)
+   if(freeEye.x<350||freeEye.x>620)throw Error('Free camera through station')
+   move(gateCentre.clone().add(V(0,770,1300)),gateCentre.clone().add(V(0,770,0)),8)
+   if(freeEye.z<gateCentre.z+1256||freeEye.z>gateCentre.z+1257)throw Error('Free camera through jumpgate')
+   return !this.viewState().pose.some((v,i)=>pose[i]!==v)
+  }finally{key.clear()}
  },
  status(){return [arrival.following,arrival.active,arrival.paused,arrival.time]},
  viewState(){
   return {looking:cabin.turned,offset:camera.quaternion.angleTo(att),
    pose:[...pos,...att,...vel,...spin],direct:!$('inertia').checked,external,hidden}
+ },
+ shipView(){
+  if(!observer?.framed)return null
+  const id=observer.id
+  const ship=id==='traffic'?ops.port.focus():ops.tracks.find(c=>c.id===(id==='fleet'?'ranger':'minbari'))
+  const inv=ship.att.clone().invert()
+  const eye=camera.position.clone().sub(ship.point).applyQuaternion(inv)
+  const look=inv.multiply(camera.quaternion)
+  return {id,range:eye.length(),angle:eye.clone().negate().angleTo(V(0,0,-1).applyQuaternion(look)),
+   pose:[...eye,...look],time:ops.clock}
  },
  cameraModes(){
   reset(true);vel.set(1,0,-4);spin.set(.1,.07,.02)
@@ -998,7 +1141,11 @@ with sync_playwright() as p:
  page.keyboard.up('f')
  page.keyboard.press('r')
  names=page.locator('[data-view]').evaluate_all("buttons=>buttons.map(b=>b.dataset.view).filter(n=>n!=='flight')")
- assert len(set(names))==41
+ assert len(names)==len(set(names))
+ assert {'watch','gate','port','layout','guns'}<=set(names)
+ assert not {'well','arrival','approach','clearance','angle','sill','leaves','collar','aerial',
+             'array','spindle','cooling','wing','fins'}.intersection(names)
+ page.wait_for_function("splitView.hidden && splitView.ariaBusy==='false'",timeout=ANIMATION_TIMEOUT)
  arrival_view=page.locator('[data-view="agamemnon"]')
  assert arrival_view.inner_text()=='Agamemnon arrival' and not page.locator('#arrival').count()
  def watch_arrival():
@@ -1013,13 +1160,24 @@ with sync_playwright() as p:
  page.click('#profileView')
  shot('profile')
  page.keyboard.press('F2')
+ assert page.locator('#fleetView').inner_text()=='White Star'
+ assert page.locator('#sharlinView').inner_text()=='Minbari cruiser'
  page.click('#fleetView')
  shot('white-star')
- page.keyboard.press('b')
+ page.keyboard.press('F2')
+ assert page.locator('#fleetView').get_attribute('aria-current')=='true'
+ page.fill('#findView','Sharlin')
+ page.keyboard.press('Enter')
  shot('sharlin')
+ page.keyboard.press('F2')
+ assert page.locator('#sharlinView').get_attribute('aria-current')=='true'
+ page.keyboard.press('F2')
+ page.keyboard.press('b')
+ page.keyboard.press('F2')
+ assert page.locator('#fleetView').get_attribute('aria-current')=='true'
  page.keyboard.press('v')
  assert page.locator('#brand').count()==0
- for name in names:
+ for name in [*names,'arrival','approach','clearance']:
   page.keyboard.press('F2')
   if name in ('arrival','clearance','approach'):page.click('[data-start="'+name+'"]')
   else:page.click('[data-view="'+name+'"]')
@@ -1075,6 +1233,7 @@ with sync_playwright() as p:
    if name=='layout':
     button=page.locator('#splitView')
     assert button.is_visible() and button.get_attribute('aria-pressed')=='false'
+    page.wait_for_selector('#splitView[aria-busy="false"]',timeout=ANIMATION_TIMEOUT)
     page.keyboard.press('b')
     page.wait_for_timeout(1550)
     shot('exploded')
@@ -1095,7 +1254,7 @@ with sync_playwright() as p:
     page.keyboard.press('r')
  page.keyboard.press('F2')
  page.click('[data-start="window"]')
- for name,file in [('well','sideFighter'),('watch','insideFighter')]:
+ for name,file in [('dome','windowFighter'),('watch','insideFighter')]:
   page.keyboard.press('F2')
   page.click('[data-view="'+name+'"]')
   shot(file)
@@ -1122,9 +1281,12 @@ with sync_playwright() as p:
  page.route('**/main.js',instrument)
  page.reload()
  page.wait_for_function("!!window.test && !!document.querySelector('#build').title",timeout=STARTUP_TIMEOUT)
+ print('Ship alignment at both detail levels',page.evaluate('test.hulls()'),flush=True)
  print('Length and radiator span in metres',page.evaluate('test.dimensions()'),flush=True)
  print('Station contacts and exploded view',page.evaluate('test.structure()'),flush=True)
  print('Eclipse, civilian docking, station readiness and recovery',page.evaluate('test.stationOps()'),flush=True)
+ print('Manual commands, incursion, withdrawal and handoff',page.evaluate('test.raid()'),flush=True)
+ print('Player fire by target',page.evaluate('test.playerShots()'),flush=True)
  print('Mooring separation and C&C glazing',page.evaluate('test.ports()'),flush=True)
  print('Rotating sphere and fixed pier',page.evaluate('test.bow()'),flush=True)
  print('Strut apertures',page.evaluate('test.armCheck()'),flush=True)
@@ -1133,6 +1295,32 @@ with sync_playwright() as p:
  print('Visible instances by quality',page.evaluate('test.exterior()'),flush=True)
  print('Sky coverage and planet occlusion',page.evaluate('test.skyCoverage()'),flush=True)
  assert page.evaluate('test.cameraModes()')
+ # Measure the rendered camera in the ship's frame. A moving target can
+ # otherwise look like successful input even when tracking ignores every key.
+ pilot=page.evaluate('test.viewState().pose')
+ for view in ('traffic','fleet','sharlin'):
+  page.keyboard.press('F2')
+  page.click('#'+view+'View')
+  page.wait_for_function('id=>test.shipView()?.id===id',arg=view,timeout=ANIMATION_TIMEOUT)
+  start=page.evaluate('test.shipView()')
+  assert start['angle']<1e-5,view
+  page.keyboard.down('w')
+  page.wait_for_function('d=>test.shipView().range<d-1',arg=start['range'],timeout=ANIMATION_TIMEOUT)
+  page.keyboard.up('w')
+  page.keyboard.down('ArrowRight')
+  page.wait_for_function('test.shipView().angle>.04',timeout=ANIMATION_TIMEOUT)
+  page.keyboard.up('ArrowRight')
+  moved=page.evaluate('test.shipView()')
+  page.wait_for_function('t=>test.shipView().time>t+.1',arg=moved['time'],timeout=ANIMATION_TIMEOUT)
+  held=page.evaluate('test.shipView()')
+  assert held['range']<start['range']-1 and held['angle']>.04,view
+  assert max(abs(a-b) for a,b in zip(held['pose'],moved['pose']))<1e-6,view
+  assert page.evaluate('test.viewState().pose')==pilot,view
+  page.keyboard.press('b')
+  page.wait_for_function('test.shipView()?.angle<1e-5',timeout=ANIMATION_TIMEOUT)
+  page.keyboard.press('v')
+  assert page.evaluate('!test.shipView() && test.viewState().pose')==pilot,view
+ print('Ship camera movement, tracking, cycling and return to flight passed',flush=True)
  for direct in (False,True):
   if direct:page.keyboard.press('i')
   before=page.evaluate('test.viewState()')
@@ -1173,7 +1361,7 @@ with sync_playwright() as p:
  print('Hull collision travel in metres',page.evaluate('test.impact()'))
  page.evaluate('test.park()')
  assert page.evaluate('test.atWindow()')
- for name in ['well','watch','fore','layout','scale']:
+ for name in ['dome','watch','fore','layout','scale']:
   page.keyboard.press('F2')
   page.click('[data-view="'+name+'"]')
   page.wait_for_function('test.watching()')
@@ -1217,13 +1405,13 @@ with sync_playwright() as p:
  assert page.evaluate('test.status()')[:3]==[False,True,False]
  page.keyboard.press('r')
  assert page.evaluate('test.status()')[:3]==[False,False,False]
- for mode in ('watch','well'):
+ for mode in ('watch','dome'):
   page.keyboard.press('F2')
   page.click('[data-view="'+mode+'"]')
   page.keyboard.press('l')
   page.keyboard.press('l')
   page.keyboard.press('F2')
-  assert ('43°' if mode=='watch' else '48°') in page.locator('#viewInfo').inner_text()
+  assert ('43°' if mode=='watch' else '31.55°') in page.locator('#viewInfo').inner_text()
   page.keyboard.press('F2')
  page.keyboard.press("r")
  page.evaluate('test.impulse()')

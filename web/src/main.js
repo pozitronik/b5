@@ -24,13 +24,14 @@ import {traffic,gateContact,gateCentre,gateRange,planetDirection,planetCentre,pl
 import {detailController} from './render/lod.js'
 import {flightDeck} from './flight/cockpit.js'
 import {climate} from './world/climate.js'
+import {touchesShip} from './world/vessels.js'
 import {operations} from './world/operations.js'
 import {stationReadiness} from './flight/readiness.js'
 import {defenceGrid} from './station/defenceGrid.js'
 import {sortie,intercept} from './flight/sortie.js'
 import {photography} from './ui/optics.js'
 import {headTracker} from './flight/tracking.js'
-import {prologue} from './world/prologue.js'
+import {prologue,previews} from './world/prologue.js'
 import {instruments} from './ui/hud.js'
 const $=id=>document.getElementById(id),view=$('view'),glass=$('glass'),ctx=glass.getContext('2d'),menu=$('menu')
 // Map the pointer to the visible track in CSS pixels. Neither render
@@ -101,6 +102,7 @@ for(const el of preferences.controls){
    // Flight reads mouse sensitivity directly on the next frame.
   }else if(inputs[id])exterior.invalidate()
   else resize()
+  if(ready&&(id==='stabilize'||id==='shadows'))prepareLayout()
  }
 }
 $('fpsTarget').hidden=!hasFrameLimit($('vsync').value)
@@ -156,8 +158,9 @@ const skyDome=stars.getObjectByName('Inertial sky')
 const orbit=climate(sun,fill,hemi,stars,inputs,rotor,renderer)
 const head=headTracker(inputs,$('headStatus'))
 const photo=photography(renderer,camera,exterior,$,bindRange)
-const ops=operations(space,inputs),battle=sortie(space,inputs)
-const drawLayout=layoutPass({scale,space,world,rotor,grid,renderer,updateDetail,lamps:portLights,hemi,tracks:ops.tracks})
+const ops=operations(space,inputs),battle=sortie(space,inputs,{ops,grid,condition,rotor,impactAt})
+const serviceDrone=space.getObjectByName('Inspection drone')
+const drawLayout=layoutPass({scale,space,world,rotor,grid,renderer,updateDetail,lamps:portLights,hemi,tracks:[...ops.tracks,{object:battle.arena}]})
 const scenes=prologue(space,camera,()=>exterior.invalidate())
 const localTracks=[...ops.tracks,...battle.tracks]
 const gateTrigger=2000
@@ -219,11 +222,53 @@ function switchView(engine=false){
  scaleView=hidden=false;exterior.invalidate()
  say(names[index]+(freeCam?'   •   WASD  Move   /   Space & Ctrl  Vertical   /   V  Cockpit':''),2100)
 }
+const cameraStep=V(),cameraProbe=V(),cameraWorld=V()
+const lensAxes=[V(1,0,0),V(-1,0,0),V(0,1,0),V(0,-1,0),V(0,0,1),V(0,0,-1)]
+function lensBlocked(eye,attached){
+ const p=attached?cameraWorld.copy(eye).applyQuaternion(portRotation()):eye
+ if(obstructed(p))return true
+ if(night.active)return false
+ if(p.distanceToSquared(pos)<10**2||nearDrone(p))return true
+ for(const c of rotor.bay.contacts)if(touchesShip(c,p,1))return true
+ for(const c of battle.tracks)if(touchesShip(c,p,1))return true
+ return false
+}
+function clearLens(eye,attached){
+ // A rotating brace or passing ship can reach a stationary camera.
+ // Move it to the nearest clear side before accepting a new input.
+ if(!lensBlocked(eye,attached))return true
+ for(let reach=.5;reach<=1024;reach*=2){
+  for(const axis of lensAxes){
+   if(lensBlocked(cameraProbe.copy(eye).addScaledVector(axis,reach),attached))continue
+   let lo=0,hi=reach
+   while(hi-lo>.25){
+    const mid=(lo+hi)/2
+    if(lensBlocked(cameraProbe.copy(eye).addScaledVector(axis,mid),attached))lo=mid
+    else hi=mid
+   }
+   eye.addScaledVector(axis,hi)
+   return true
+  }
+ }
+ return false
+}
 function flyCamera(dt,dx,dy,eye=freeEye,look=freeLook){
  const delta=V(-dy,-dx,axis('KeyQ','KeyE')*dt*1.15)
  if(delta.lengthSq())look.multiply(new T.Quaternion().setFromAxisAngle(delta.clone().normalize(),delta.length())).normalize()
- const move=V(axis('KeyD','KeyA'),axis('Space','ControlLeft'),axis('KeyS','KeyW'))
- eye.addScaledVector(move.normalize().applyQuaternion(look),dt*(down('ShiftLeft')?430:down('AltLeft')?2:28))
+ const move=cameraStep.set(axis('KeyD','KeyA'),axis('Space','ControlLeft'),axis('KeyS','KeyW'))
+ if(!dt||!move.lengthSq()&&(eye===photo.eye||eye===observerEye&&!observer.follow))return
+ if(eye===photo.eye&&observer?.id==='watch')return
+ const attached=eye===observerEye&&attachedViews.has(observer?.id)
+ if(!clearLens(eye,attached)||!move.lengthSq())return
+ const distance=dt*(down('ShiftLeft')?430:down('AltLeft')?2:28)
+ const steps=Math.ceil(distance)
+ move.normalize().applyQuaternion(look).multiplyScalar(distance/steps)
+ // Sweep at metre intervals even on a boosted, slow frame.
+ for(let i=0;i<steps;i++){
+  cameraProbe.copy(eye).add(move)
+  if(lensBlocked(cameraProbe,attached))break
+  eye.copy(cameraProbe)
+ }
 }
 function watchArrival(){
  requestArrival()
@@ -264,8 +309,16 @@ function drawFlight(){
  world.visible=frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(stationVolume)
  casterBatches.visible=world.visible&&rotor.parent.visible&&renderer.shadowMap.enabled
  if(world.visible)updateDetail(view.height,+$('detail').value)
+ else space.updateWorldMatrix(false,false)
  focusSun()
- exterior.draw($('stabilize').checked||photo.active&&!!photo.aperture,$('bloom').checked,photo.active?photo:null)
+ // Detail selection already updated the station and its ancestors. Update
+ // the other visible branches once, including the lights and shadow proxies.
+ for(const branch of space.children)if(branch!==world&&branch.visible)branch.updateMatrixWorld(true)
+ const auto=space.matrixWorldAutoUpdate
+ space.matrixWorldAutoUpdate=false
+ try{
+  exterior.draw($('stabilize').checked||photo.active&&!!photo.aperture,$('bloom').checked,photo.active?photo:null)
+ }finally{space.matrixWorldAutoUpdate=auto}
 }
 let W,H,presetFov=null
 function profileLens(){
@@ -300,7 +353,7 @@ const spin=V(),pos=V(),vel=V(),att=new T.Quaternion(),key=new Set(),mouse=new T.
 const axisZ=V(0,0,1),rotation=new T.Quaternion()
 const portRotation=()=>rotation.setFromAxisAngle(axisZ,rotor.rotation.z)
 const portPoint=p=>p.applyAxisAngle(axisZ,-rotor.rotation.z)
-const attachedViews=new Set(['well','watch','dome','spoke','sill','leaves'])
+const attachedViews=new Set(['watch','dome','spoke'])
 let holdWindow=false
 function matchWindow(){
  pos.set(0,by,bz+32).applyQuaternion(portRotation())
@@ -309,6 +362,21 @@ function matchWindow(){
 }
 let observing=false,overview=null,observer=null,zoom=1
 const observerEye=V(),observerLook=new T.Quaternion()
+const trackedEye=V(),trackedLook=new T.Quaternion()
+function followShip(dt,dx,dy){
+ const ship=ops.watch(observer.id,trackedEye,trackedLook,observer.follow)
+ if(observer.follow?.ship!==ship)observer.follow=null
+ observerEye.copy(trackedEye);observerLook.copy(trackedLook)
+ if(photo.active)return
+ flyCamera(dt,dx,dy,observerEye,observerLook)
+ // Keep the automatic docking shots until the pilot moves the camera.
+ // Store edits in the ship's frame so they survive turns and key release.
+ if(!ship||observerEye.equals(trackedEye)&&observerLook.equals(trackedLook))return
+ const follow=observer.follow??={ship,eye:V(),look:new T.Quaternion()}
+ follow.look.copy(ship.att).invert()
+ follow.eye.subVectors(observerEye,ship.point).applyQuaternion(follow.look)
+ follow.look.multiply(observerLook).normalize()
+}
 function normalLens(){
  zoom=camera.zoom=1
  camera.updateProjectionMatrix()
@@ -359,7 +427,7 @@ function disembark(){
  $('directory').hidden=false;$('views').hidden=true;say('Docking bay   •   M  Station directory   /   Shift  Run',5200)
 }
 function beginRelease(){
- if(condition.level===2||condition.time>=0)return
+ if(condition.level===2||condition.time>=0||condition.queued||battle.active)return
  reset();rotor.rotation.z=rotor.bay.launchPhase
  release=0;key.clear();mouse.set(0,0);until=0
  bayView='launch';hidden=true;exterior.invalidate()
@@ -394,7 +462,6 @@ function route(r){
 const by=windowY*scale,bz=(windowZ-captureZ)*scale
 function returnToFlight(){
  if(!observer)return
- if(observer.id==='battle'&&!battle.flying)battle.stop()
  if(arrival.following)arrival.leave()
  ;({hidden,guide,presetFov,markerOnly,zoom}=observer)
  camera.fov=presetFov??+$('fov').value
@@ -404,11 +471,10 @@ function returnToFlight(){
 }
 function startObserver(id){
  if(bayView==='launch')return false
- if(observer?.id==='battle'&&id!=='battle'&&!battle.flying)battle.stop()
  if(arrival.following)arrival.leave()
  observer??={hidden,guide,presetFov,markerOnly,zoom}
  cameraNav.clear();markerOnly=false
- observer.id=id
+ observer.id=id;observer.clean=false;observer.framed=false;observer.follow=null
  overview=null;bayView='';observing=true;hidden=true;guide=false
  camera.fov=+$('fov').value;presetFov=null
  key.clear();mouse.set(0,0);engines.clear();normalLens();exterior.invalidate()
@@ -417,26 +483,50 @@ function startObserver(id){
 function toggleOverview(){
  if(overview){
   if(!overview.parent){returnToFlight();return}
-  observer.id=overview.parent;bayView=overview.bayView;hidden=overview.hidden
+  observer.id=overview.parent;observer.follow=overview.follow;bayView=overview.bayView;hidden=overview.hidden
   observerEye.copy(overview.eye);observerLook.copy(overview.look)
   camera.fov=overview.fov;presetFov=overview.presetFov;camera.zoom=zoom=overview.zoom
   overview=null;camera.updateProjectionMatrix();exterior.invalidate()
   return
  }
- const previous=observer?{parent:observer.id,bayView,hidden,eye:observerEye.clone(),look:observerLook.clone(),fov:camera.fov,presetFov,zoom}:{}
+ const previous=observer?{parent:observer.id,follow:observer.follow,bayView,hidden,eye:observerEye.clone(),look:observerLook.clone(),fov:camera.fov,presetFov,zoom}:{}
  if(!startObserver('layout'))return
- overview={...previous,split:false,progress:0,spread:0}
+ overview={...previous,split:false,progress:0,spread:0,ready:false}
+ prepareLayout()
  splitButton.setAttribute('aria-pressed','false')
  splitButton.firstElementChild.textContent='Exploded view'
  layoutCamera(overview,observerEye,observerLook,camera,0)
  camera.updateProjectionMatrix()
 }
 const splitButton=$('splitView')
+let preparingLayout=false,preparedMode
+function prepareLayout(){
+ if(preparingLayout)return
+ const hdr=exterior.supported&&$('stabilize').checked
+ const mode=hdr+':'+renderer.shadowMap.enabled
+ if(preparedMode!==mode){
+  preparingLayout=true
+  splitButton.setAttribute('aria-busy','true')
+  drawLayout.prepare(camera,hdr,()=>night.active||!!opening||context.isContextLost())
+   .catch(error=>console.warn('Layout preview unavailable',error))
+   .finally(()=>{
+    preparingLayout=false
+    preparedMode=mode
+    prepareLayout()
+   })
+  return
+ }
+ splitButton.setAttribute('aria-busy','false')
+ if(overview){
+  overview.ready=true
+  if(overview.split)splitButton.firstElementChild.textContent='Assembled view'
+ }
+}
 function switchLayout(){
  if(!overview)return
  overview.split=!overview.split
  splitButton.setAttribute('aria-pressed',String(overview.split))
- splitButton.firstElementChild.textContent=overview.split?'Assembled view':'Exploded view'
+ splitButton.firstElementChild.textContent=overview.split?(overview.ready?'Assembled view':'Preparing sections…'):'Exploded view'
  splitButton.blur()
  normalLens();exterior.invalidate()
 }
@@ -446,47 +536,33 @@ const planetAim=V(165,125,-2980)
 const planetEye=planetAim.clone().addScaledVector(planetDirection,-6830).add(V(0,287,745))
 const cameraViews=[
  ['flight','Resume flight'],
- ['arrival','Gate approach',...fromGate(-850,430,-3350),...fromGate(-150,10,0)],
  ['fore','Forward quarter',-2040,1320,1340,0,0,-1840],
  ['aft','Aft quarter',1870,1400,-8540,0,0,-5160],
  ['spine','Spine',1100,1260,-2280,0,410,-2360],
- ['collar','Docking collar',457,312,465,0,60,-143],
  ['port','Docking face',0,0,385,0,0,86],
- ['angle','Docking ring',-99.792,-202.083,599.193,-56.065,-76.472,280.862,-.2168,.9179,.3324,35.589],
- ['sill','Port detail',10,19,251,0,0,102,-.42,.91,0,44],
  ['spoke','Lower support',-19,by-9,bz+73,0,by+7,bz,-.156,.988,0,43],
  ['dome','C&C window',0,by+.12,bz+11.32,0,by-.076,bz,0,1,0,31.55],
- ['watch','C&C lookout'],
- ['well','C&C side view'],
+ ['watch','C&C lookout',0,by+.14,bz-9.84,0,by-1.33,bz,0,1,0,43],
  ['layout','Station layout'],
  ['mooring','Upper moorings',0,1040,254,0,railHeight*scale,253.95],
  ['service','Service port',0,railHeight*scale,824,0,railHeight*scale,311],
- ['array','Radiator mounts',1190,390,-4380,477,7,-3920],
  ['detail','Access strips',530,42,-2113,0,19,-2230],
- ['spindle','Power section',831,512,-7008,0,0,-6135],
  ['range9200','Starboard profile',9200,0,-3478.54,0,0,-3478.54,0,1,0,31.2],
  ['range2500','Rotating hull',2500,0,-2100,0,0,-2100],
  ['range850','Plating',850,0,-2100,0,0,-2100],
  ['neck','Docking sphere',-1660,138,378,0,58,-520,0,1,0,30.4],
- ['wing','Heat radiator',722,571,-4116,528,655,-4031],
  ['guns','Defence grid'],
- ['aerial','Antenna bank',-12,595,-4429,0,588,-4419],
- ['leaves','Docking panels',72,23,240,0,0,113],
- ['clearance','Port camera',0,0,101,0,0,0],
  ['scale','Cobra bay'],
  ['strut','Launch strut'],
  ['fighter','Starfury on mount'],
- ['fins','Radiator profile',1910,618,-3700,525,650,-3732],
  ['ramp','Launch aperture'],
  ['eva','Release clamps'],
- ['cooling','Heat exchanger',144,345,-6757,0,0,-6326],
  ['shade','Night side',974,-913,-740,0,0,-1370],
  ['planet','Epsilon III',...planetEye.toArray(),...planetAim.toArray(),0,1,0,46],
  ['gate','Jumpgate',...fromGate(-510,-230,-3030),...fromGate(0,-10,-650),0,1,0,54],
  ['oblique','Forward oblique',-2355,1002,1871,-370,408,-768,-.10852,.92642,-.36051,39.74],
  ['reverse','Aft oblique',-1997,1727,-9519,-488,602,-6636,.09351,.9194,.38204,38.79],
- ['agamemnon','Agamemnon arrival'],
- ['approach','Final approach']
+ ['agamemnon','Agamemnon arrival']
 ]
 const catalogue=viewMenu(cameraViews,(id,coords)=>{
  menu.close()
@@ -509,37 +585,55 @@ const catalogue=viewMenu(cameraViews,(id,coords)=>{
   hidden=false;bayView=id
   return
  }
- let aim,up=V(0,1,0)
- if(id==='watch'||id==='well'){
-  const side=id==='well'
-  observerEye.set(...(side?[-1.65,by+.46,bz-8.28]:[0,by+.14,bz-9.84]))
-  aim=side?V(.17,by-.52,bz+8):V(0,by-1.33,bz)
-  presetFov=side?48:43
- }else if(id==='approach'||id==='clearance'){
-  observerEye.set(0,0,id==='approach'?225:193);aim=V()
- }else{
-  observerEye.fromArray(coords);aim=V(...coords.slice(3,6))
-  if(coords.length>6){up.fromArray(coords,6);presetFov=coords[9]}
- }
+ const aim=V(...coords.slice(3,6)),up=V(0,1,0)
+ observerEye.fromArray(coords)
+ if(coords.length>6){up.fromArray(coords,6);presetFov=coords[9]}
  camera.fov=presetFov??+$('fov').value
  observerLook.setFromRotationMatrix(new T.Matrix4().lookAt(observerEye,aim,up))
  camera.updateProjectionMatrix()
 })
 const arrivalView=catalogue.arrival
-// Only these explicit flight starts relocate the fighter or reset the encounter.
+// The menu can reopen before the next render. Resolve the selected pose
+// directly, including the rotating port frame, just as the renderer does.
+function viewPose(eye,look){
+ eye.copy(observer?observerEye:freeCam?freeEye:pos)
+ look.copy(observer?observerLook:freeCam?freeLook:att)
+ if(attachedViews.has(observer?.id)){
+  eye.applyQuaternion(portRotation())
+  look.premultiply(rotation)
+ }
+}
+const transferPoint=V(),transferLook=new T.Quaternion()
+function transferBlock(){
+ if(battle.active)return 'End the simulation before relocating your fighter.'
+ if(overview||bayView||observer?.id==='agamemnon'||!observer&&!freeCam)return 'Choose an exterior camera or free camera first.'
+ if(observer&&!observer.framed&&['guns','fleet','sharlin','traffic','patrol'].includes(observer.id))return 'Let the tracking camera acquire its subject first.'
+ viewPose(transferPoint,transferLook)
+ if(obstructed(transferPoint))return 'Move the camera clear of the hull first.'
+ return ''
+}
+$('flyHere').onclick=()=>{
+ if(transferBlock())return
+ menu.close()
+ pos.copy(transferPoint);att.copy(transferLook)
+ returnToFlight();normalLens()
+ holdWindow=freeCam=separating=scaleView=external=hidden=markerOnly=guide=false
+ vel.setScalar(0);spin.setScalar(0);engines.clear();mouse.set(0,0)
+ nav.clear();exterior.invalidate();until=0
+}
+// Only these explicit flight starts reset the encounter.
 function newFlight(id){
  reset(id==='approach');exterior.invalidate()
  if(id==='arrival'){
-  const coords=cameraViews.find(a=>a[0]==='arrival').slice(2)
-  pos.fromArray(coords)
-  att.setFromRotationMatrix(new T.Matrix4().lookAt(pos,V(...coords.slice(3)),V(0,1,0)))
+  pos.fromArray(fromGate(-850,430,-3350))
+  att.setFromRotationMatrix(new T.Matrix4().lookAt(pos,V(...fromGate(-150,10,0)),V(0,1,0)))
   nav.gate()
   say('Hold W to approach the gate   •   Jump signal within 2 km',4200)
  }else if(id==='clearance'){
   pos.set(0,0,101);att.copy(portRotation());scaleView=external=true
  }else if(id==='window'){
   holdWindow=true;matchWindow()
-  say('Holding 32 m from C&C   •   F2  Side view or lookout   /   Thrust to release',4400)
+  say('Holding 32 m from C&C   •   F2  C&C lookout   /   Thrust to release',4400)
  }
 }
 for(const b of document.querySelectorAll('[data-start]')){
@@ -556,41 +650,79 @@ function togglePhoto(){
  if(photo.active)photo.stop()
  else photo.start(!external&&!observer&&!bayView,att)
 }
-function enlist(){
- condition.reset()
+function endSimulation(){
+ if(!battle.active)return
+ if(observer?.id==='battle'||overview?.parent==='battle')returnToFlight()
+ battle.stop();nav.clear();cameraNav.clear();exterior.invalidate()
+}
+function launchScenario(kind,fly){
+ const ongoing=battle.active&&battle.kind===kind&&!battle.result
+ if(!ongoing){endSimulation();battle.start(kind)}
+ if(!fly){startObserver('battle');return}
  holdWindow=false
- if(observer?.id==='battle')observer.id='flight'
  returnToFlight()
- const ongoing=battle.active&&!battle.result
- if(!ongoing)battle.start()
+ if(ongoing&&battle.flying)return
  battle.join(pos,att)
  vel.set(0,0,0);spin.set(0,0,0);engines.clear();key.clear();mouse.set(0,0)
- release=-1;rotor.bay.reset();separating=freeCam=external=scaleView=hidden=markerOnly=guide=false
+ separating=freeCam=external=scaleView=hidden=markerOnly=guide=false
  chaseAngle=0;presetFov=null;camera.fov=+$('fov').value;normalLens();exterior.invalidate()
- nav.lock(battle.closest(pos));until=0
+ const foe=battle.closest(pos)
+ if(foe)nav.lock(foe)
+ else nav.clear()
+ until=0
 }
-if($('nightView'))$('nightView').onclick=()=>dialog('archive')
-$('joinFight').onclick=()=>{menu.close();enlist()}
-$('watchFight').onclick=()=>{
- menu.close()
- if(startObserver('battle')&&(!battle.active||battle.result))battle.start()
+for(const [kind,watch,join] of [['raid','watchRaid','joinRaid'],['escort','watchFight','joinFight']]){
+ $(watch).onclick=()=>{menu.close();launchScenario(kind,false)}
+ $(join).onclick=()=>{menu.close();launchScenario(kind,true)}
 }
+$('endFight').onclick=()=>{endSimulation();menu.close()}
 $('photograph').onclick=()=>{menu.close();togglePhoto()}
 $('photoClose').onclick=togglePhoto
 $('trafficView').onclick=()=>{menu.close();if(startObserver('traffic'))observer.clean=false}
 const orders=document.querySelectorAll('#readiness [data-alert]')
-$('alertView').onclick=()=>{
- $('alertStatus').textContent=condition.status()
- for(const b of orders)b.setAttribute('aria-pressed',String(+b.dataset.alert===condition.level))
- dialog('readiness')
- $('readiness').querySelector('[aria-pressed=true]').focus({preventScroll:true})
+const commandViews=new Set(['battle','watch','dome','spoke','mooring','service','traffic','port','guns','patrol'])
+const stationShortcut=$('stationShortcut')
+function canCommand(){return observer&&(bayView||commandViews.has(observer.id))}
+stationShortcut.onclick=()=>dialog('cameras','alertView')
+for(const [id,view] of [['inspectGrid','guns'],['observeBay','strut'],['observeCommand','watch'],['observePort','port']]){
+ $(id).onclick=()=>catalogue.observe(view)
 }
-$('alertBack').onclick=()=>dialog('cameras')
+$('observeWing').onclick=()=>$('patrol').click()
+$('launchWing').onclick=()=>{condition.dispatch();menu.close()}
+for(const id of ['armGrid','stowGrid'])$(id).onclick=()=>{
+ grid.orderAll(id==='armGrid');menu.close()
+}
+function reportOrders(){
+ for(const b of orders)b.setAttribute('aria-pressed',String(+b.dataset.alert===condition.level))
+ $('alertStatus').textContent=condition.status()
+ const raised=grid.sites.filter(s=>s.progress===1).length
+ $('gridStatus').textContent=raised+' / '+grid.sites.length+' deployed   ·   '+['Manual orders','Interceptors on alert','All mounts on alert'][condition.level]
+ $('armGrid').disabled=$('stowGrid').disabled=condition.level===2
+ const time=wingTime(),waiting=condition.queued||condition.level===2
+ $('launchWing').disabled=time>=0||condition.level===2
+ $('launchWing').textContent=condition.queued?'Cancel launch':'Launch patrol'
+ $('observeWing').disabled=$('patrol').disabled
+ $('wingStatus').textContent=time<0?(waiting?'Awaiting safe launch angle':'Six Starfuries ready for patrol'):
+  time<7?'Launching from Cobra 0'+rotor.bay.number:time>46?'Returning to Dock 01':'Patrol in flight'
+}
+function reportBattle(){
+ const raid=battle.kind==='raid',live=battle.active&&!battle.result
+ $('endFight').hidden=!battle.active
+ $('watchRaid').textContent=live&&raid?'Follow raid':'Watch raid'
+ $('joinRaid').textContent=live&&raid&&battle.flying?'Resume fighter':'Fly Starfury'
+ $('watchFight').textContent=live&&!raid?'Follow exercise':'Watch exercise'
+ $('joinFight').textContent=live&&!raid&&battle.flying?'Resume fighter':'Fly escort'
+ $('fightStatus').textContent=battle.active?
+  (raid?'Station defence':'Convoy escort')+'   /   '+(battle.result||'In progress   ·   '+Math.floor(battle.time)+' s')+'   ·   Starting another scenario replaces this one.':
+  'Difficulty   /   '+inputs.difficulty.selectedOptions[0].textContent+'     ·     Includes flashing lights'
+ $('simView').classList.toggle('running',live)
+}
 for(const b of orders)b.onclick=()=>{
  condition.set(+b.dataset.alert)
  menu.close();exterior.invalidate()
 }
 $('fleetView').onclick=()=>{menu.close();startObserver('fleet')}
+$('sharlinView').onclick=()=>{menu.close();startObserver('sharlin')}
 $('profileView').onclick=()=>{
  menu.close();startObserver('profile')
  observerEye.set(-9600,-70,1600)
@@ -603,12 +735,16 @@ $('replayTitle').onclick=()=>{
  replayLens={fov:camera.fov,zoom:camera.zoom}
  window.b5Title(null,'full',true);opening=window.b5Opening
 }
-function reportView(){
- $('trafficView').disabled=!+inputs.liners.value
- $('fleetView').disabled=inputs.visitors.value==='none'
- $('joinFight').textContent=battle.active&&!battle.result?'Take control':'Join battle'
+function reportView(section){
+ const blocked=transferBlock()
+ $('flyHere').disabled=!!blocked
+ $('flyHere').title=blocked
+ $('trafficView').disabled=!ops.available('traffic')
+ $('fleetView').disabled=!ops.available('fleet')
+ $('sharlinView').disabled=!ops.available('sharlin')
  const cue=arrival.following?'Continue watching':arrival.active&&arrival.time<62?'Join the live arrival':arrival.active?'Replay the arrival':'Start the live arrival'
- catalogue.refresh(bayView||observer?.id||'flight',cue,wingTime()>=6.65&&wingTime()<patrolEnd)
+ catalogue.refresh(bayView||observer?.id||'flight',cue,wingTime()>=6.65&&wingTime()<patrolEnd,section)
+ reportOrders();reportBattle()
  $('viewInfo').textContent=build+'   ·   '+view.width+' × '+view.height+'   ·   '+Number(camera.getEffectiveFOV().toFixed(2))+'°'
 }
 $('match').onclick=()=>{
@@ -620,12 +756,13 @@ $('match').onclick=()=>{
   preferences.record($(id))
  }
  if(!$('aa').checked){$('aa').click();return}
- resize();reportView();exterior.invalidate()
+ resize();prepareLayout();reportView();exterior.invalidate()
  $('match').textContent='Graphics reset'
 }
 $('views').onclick=()=>dialog('cameras')
-function dialog(id){
- if(id==='cameras')reportView()
+function dialog(id,section){
+ if(id==='archive'){id='cameras';section='nightView'}
+ if(id==='cameras')reportView(section)
  key.clear();mouse.set(0,0);drag=false;document.exitPointerLock?.()
  if(id==='map'){
  $('routes').replaceChildren()
@@ -679,7 +816,8 @@ window.onkeydown=e=>{
  if(!menu.open&&!e.repeat&&!walk){
   if(k==='KeyP'){togglePhoto();return}
   if(k==='KeyT'&&inputs.tracker.checked){head.recenter();say('Head tracking centered');return}
-  if(k==='KeyJ'&&observer?.id==='battle'){enlist();return}
+  if(k==='F3'&&canCommand()){e.preventDefault();stationShortcut.click();return}
+  if(k==='KeyJ'&&battle.active&&!battle.result){launchScenario(battle.kind,true);return}
   if(k==='KeyY'&&battle.flying&&!observer){nav.lock(battle.closest(pos));return}
  }
  if(k==='F2'&&!walk&&bayView!=='launch'){e.preventDefault();if(!e.repeat){if(menu.open)menu.close();else $('views').click()}return}
@@ -720,6 +858,7 @@ window.onkeydown=e=>{
   return
  }
  if(observer){
+  if(k==='KeyH'&&canCommand()&&!['guns','traffic'].includes(observer.id))observer.clean=!observer.clean
   if(k==='KeyB'&&overview){switchLayout();return}
   if(observer.id==='guns'){
    if(k==='Space')grid.toggle()
@@ -733,11 +872,11 @@ window.onkeydown=e=>{
    ops.transit(e.shiftKey);exterior.invalidate()
   }
   if(observer.id==='traffic'){
-   if(k==='KeyB'){ops.port.cycle();normalLens();exterior.invalidate()}
+   if(k==='KeyB'){ops.port.cycle();observer.follow=null;observer.framed=false;normalLens();exterior.invalidate()}
    if(k==='KeyH')observer.clean=!observer.clean
   }
-  if(k==='KeyB'&&observer.id==='fleet'){
-   observer.cruiser=!observer.cruiser;normalLens();exterior.invalidate()
+  if(k==='KeyB'&&(observer.id==='fleet'||observer.id==='sharlin')&&inputs.visitors.value==='both'){
+   startObserver(observer.id==='fleet'?'sharlin':'fleet')
   }
   if(k==='KeyB'&&observer.id==='patrol'){
    observer.group=1-observer.group;normalLens();exterior.invalidate()
@@ -783,9 +922,27 @@ function terminalContact(p,z,phase){
  return false
 }
 const planetContact=p=>p.distanceToSquared(planetCentre)<(planetRadius+9)**2
+const nearDrone=p=>serviceDrone.visible&&p.distanceToSquared(serviceDrone.position)<3.7**2
+// Only the pilot's rounds are scored. The jumpgate and planet absorb
+// them without charging a hit against the station.
+function impactAt(p){
+ if(stationContact(p))return 'station'
+ if(night.active){
+  if(night.friendly(p))return 'ships'
+ }else{
+  if(ops.blocked(p,0)||arrival.contact(p)||nearDrone(p))return 'ships'
+  for(const c of rotor.bay.contacts)if(touchesShip(c,p))return 'ships'
+  for(const c of battle.tracks)if(!c.hostile&&touchesShip(c,p))return 'ships'
+ }
+ if(planetContact(p)||gateContact(p))return 'other'
+}
 function blocked(p,phase=rotor.rotation.z){
  if(planetContact(p))return true
  if(gateContact(p)||!night.active&&arrival.contact(p))return true
+ return stationContact(p,phase)
+}
+function stationContact(p,phase=rotor.rotation.z){
+ if(p.z< -7700||p.z>650||Math.abs(p.x)>950||Math.abs(p.y)>1400)return false
  const x=Math.abs(p.x)/scale,y=p.y/scale,z=captureZ+p.z/scale,r=Math.hypot(x,y)
  if(rimContact(r,z))return true
  if(z>916&&z<937&&r<22){
@@ -960,7 +1117,7 @@ function prediction(t,state){
 }
 let holdBefore,guideBefore,separationBefore
 const night=!$('nightBar')?{active:false}:(await import('./battle/night.js')).historicalBattle({renderer,space,world,stars,rotor,grid,camera,menu,ctx,inputs,pos,vel,att,spin,
- craft,cabin,engines,engineForce,engineTurn,key,mouse,flight,flyCamera,
+ craft,cabin,engines,engineForce,engineTurn,key,mouse,flight,flyCamera,impactAt,
  detail(height,quality,fullDetail){
   world.visible=frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsSphere(stationVolume)
   if(world.visible)updateDetail(height,quality,true,fullDetail)
@@ -978,16 +1135,20 @@ const night=!$('nightBar')?{active:false}:(await import('./battle/night.js')).hi
   exterior.invalidate();until=0;last=performance.now()
  }
 })
-function tick(t){
+function tick(t,stamp=t){
  const elapsed=Math.max(0,(t-last)/1000)
  let dt=Math.min(.06,elapsed);last=t
+ const shortcutHidden=!canCommand()||photo.active||night.active||!!opening||(bayView?hidden:observer.clean)
+ if(stationShortcut.hidden!==shortcutHidden)stationShortcut.hidden=shortcutHidden
  const splitHidden=!overview||photo.active||night.active||!!opening
  if(splitButton.hidden!==splitHidden)splitButton.hidden=splitHidden
  if(menu.open){frames=0;count=t;return}
  if(night.active){night.tick(t,elapsed);return}
- const travel=opening?.frame(t,arrival.ship)
+ // Sample the camera on the display timeline, independent of when this
+ // callback ran relative to other main-thread work on the same refresh.
+ const travel=opening?.frame(stamp,arrival.ship,previews)
  const motionDt=dt
- if(photo.paused||opening?.replay)dt=0
+ if(photo.paused||opening?.replay||opening?.preparing)dt=0
  const simDt=dt===0?0:Math.min(.25,elapsed)
  if(opening&&travel===undefined){
   scenes.clear()
@@ -1003,14 +1164,14 @@ function tick(t){
  if(!walk){
   orbit(dt,travel)
   const hullDt=arrival.following?(arrival.paused?0:simDt):dt
-  ops.update(travel===undefined?hullDt:0,pos,guide,gateReserved(),release>12||condition.time>=0&&condition.level!==2,rotor.rotation.z+hullDt*omega,condition.level,rotor.gates.fraction>0)
-  if(battle.active&&dt>0)battle.update(dt,pos,vel,att,battle.flying&&!observer&&!photo.active&&!freeCam&&(drag||key.has('KeyZ')),camera)
+  ops.update(travel===undefined?hullDt:0,pos,guide,gateReserved()||battle.raiding,release>12||condition.time>=0&&condition.level!==2,rotor.rotation.z+hullDt*omega,condition.level,rotor.gates.fraction>0,battle.raiding)
   turnHull(hullDt)
   advanceBay(hullDt)
   condition.step(hullDt,pos,release,ops.port.busy)
  }
  const inspecting=observer?.id==='guns'
  grid.flight(dt,dx,dy,inspecting?observerEye:null,observerLook)
+ if(battle.active&&dt>0)battle.update(dt,pos,vel,att,battle.flying&&!observer&&!photo.active&&!freeCam&&(drag||key.has('KeyZ')),camera)
  const watching=observer?.id==='agamemnon'
  if(entered&&!arrival.active)requestArrival()
  if(watching&&arrival.active&&!arrival.following)watchArrival()
@@ -1027,7 +1188,10 @@ function tick(t){
  }
  else if(bayView)rotor.bay.shot(bayView,camera,release)
  else if(observer){
-  if(observer.id==='traffic'||observer.id==='fleet')ops.watch(observer.id,observerEye,observerLook,observer.cruiser)
+  if(observer.id==='traffic'||observer.id==='fleet'||observer.id==='sharlin'){
+   if(!ops.available(observer.id))returnToFlight()
+   else followShip(dt,dx,dy)
+  }
   else if(observer.id==='battle'){
    if(battle.shot(camera))exterior.invalidate()
    observerEye.copy(camera.position);observerLook.copy(camera.quaternion)
@@ -1037,8 +1201,7 @@ function tick(t){
     if(!followWing(rotor.bay.cells,1,observerEye,observerLook)&&wingTime()<0)returnToFlight()
    }
   }else if(!overview&&!watching&&!inspecting&&!photo.active){
-   const fixed=observer.id==='watch'||observer.id==='well'
-   if(fixed)observerLook.multiply(new T.Quaternion().setFromEuler(new T.Euler(-dy,-dx,0,'YXZ'))).normalize()
+   if(observer.id==='watch')observerLook.multiply(new T.Quaternion().setFromEuler(new T.Euler(-dy,-dx,0,'YXZ'))).normalize()
    else flyCamera(dt,dx,dy,observerEye,observerLook)
   }
  }
@@ -1050,15 +1213,11 @@ function tick(t){
   flight(dt,dx,dy)
   if(!walk)checkGate(previous,pos)
  }
- if(overview&&!photo.active&&layoutCamera(overview,observerEye,observerLook,camera,elapsed))exterior.invalidate()
+ if(overview&&overview.ready&&!photo.active&&layoutCamera(overview,observerEye,observerLook,camera,elapsed))exterior.invalidate()
  camera.near=(walk||observing) ? .045 : .42;camera.far=walk?150:spaceFar;camera.updateProjectionMatrix()
  if(!arrival.following&&!bayView){
-  camera.position.copy(observer?observerEye:freeCam?freeEye:pos)
-  camera.quaternion.copy(observer?observerLook:freeCam?freeLook:att)
- if(attachedViews.has(observer?.id)){
-  camera.position.applyQuaternion(portRotation())
-  camera.quaternion.premultiply(rotation)
- }
+  viewPose(camera.position,camera.quaternion)
+  if(observer)observer.framed=true
  }
  const seated=pilot&&!walk
  const entry=travel!==undefined?scenes.frame(travel,inputs.formation.checked,+$('fov').value):1
@@ -1119,7 +1278,7 @@ function tick(t){
  const data={seated,contact,localTracks,clock:ops.clock,wait:ops.wait,cleared:ops.cleared,wingmen:rotor.bay.contacts,wingTime:wingTime(),freeCam,markerOnly:markerOnly&&hidden&&!!contact,gateEnergy:arrival.energy||ops.energy,force:engineForce,turn:engineTurn,turned:seated&&cabin.turned,pods:engines.gauges,inertial:$('inertia').checked,spin:spin.length()*rad,walk,guide,external,hidden:hidden||!!bayView||arrival.following,marker,caption,rate:$('fps').checked?rate:0,speed:vel.length(),ship:pos,dist:pos.length(),forward:-vel.z,velocity:vel.length()>.01?project(pos.clone().addScaledVector(vel,500),false):null,...angles()}
  data.entry=entry
  data.closed=condition.closed
- if(!walk&&condition.active)data.alert=condition.status()
+ if(!walk&&condition.active&&(!battle.flying||observer||freeCam))data.alert=condition.status()
  data.stationAngle=rotor.rotation.z
  data.offset=portPoint(pos.clone())
  if(guide&&inputs.portControl.checked&&!hidden&&pos.z>113&&pos.z<2150){
@@ -1137,9 +1296,10 @@ function tick(t){
  if(!ready){
   $('build').title=parts.toLocaleString('en-US')+' exterior parts loaded'
   ready=true
+  prepareLayout()
  }
  instruments(ctx,W,H,data)
- if(battle.active&&!freeCam&&(!observer&&!hidden||observer?.id==='battle'))battle.paint(ctx,W,H,project,!!observer)
+ if(battle.active&&!freeCam&&(!observer&&!hidden||observer?.id==='battle'))battle.paint(ctx,W,H,project,!!observer||!battle.flying)
  if(arrival.following)arrival.overlay(ctx,W,H)
  if(overview)layout(ctx,camera,W,H,scale,rotor.rotation.z,overview)
  const mode=arrival.following?(arrival.replaying?'replay':'watching'):arrival.active?(arrival.time<62?'live':'holding'):'idle'
@@ -1148,9 +1308,9 @@ function tick(t){
  document.querySelector('header').style.visibility=hidden||arrival.following||seated&&locked?'hidden':''
  $('prompt').classList.toggle('cabin',!!seated)
  $('prompt').classList.toggle('inspection',inspecting||observer?.id==='traffic')
- const prompt=observer?.id==='traffic'?(observer.clean?'':ops.port.caption()):inspecting?(observer.clean?'':grid.caption()):battle.flying&&!observer?'':watching&&!arrival.following?(retryAt>performance.now()?'Agamemnon unavailable   •   Retrying   /   V  Resume':'Preparing Agamemnon…   /   V  Resume'):bayView&&observer?(!hidden?'Cobra 0'+rotor.bay.number+(condition.level===2||condition.time>=0?'   /   '+condition.status():(release<0?'   /   1–4  Select':'')+'   /   Space  Launch')+'   /   B  Views   /   V  Resume   /   H  Hide':''):hidden||arrival.following?'':t<until?notice:msg||(!document.pointerLockElement&&!drag?(walk?'Click to look   •   M  Directory':seated?'Click to fly   •   F  Look   •   N  Target   •   G  Dock':freeCam?'Free camera   •   V  Cockpit':'Click to fly   •   V  Cameras   •   G  Docking guide'):'')
+ const prompt=observer?.id==='traffic'?(observer.clean?'':ops.port.caption()):inspecting?(observer.clean?'':grid.caption()):battle.flying&&!observer?'':watching&&!arrival.following?(retryAt>performance.now()?'Agamemnon unavailable   •   Retrying   /   V  Resume':'Preparing Agamemnon…   /   V  Resume'):bayView&&observer?(!hidden?'Cobra 0'+rotor.bay.number+(condition.level===2||condition.time>=0||condition.queued||battle.active?'   /   '+condition.status():(release<0?'   /   1–4  Select':'')+'   /   Space  Launch')+'   /   B  Views   /   V  Resume   /   H  Hide':''):hidden||arrival.following?'':t<until?notice:msg||(!document.pointerLockElement&&!drag?(walk?'Click to look   •   M  Directory':seated?'Click to fly   •   F  Look   •   N  Target   •   G  Dock':freeCam?'Free camera   •   V  Cockpit':'Click to fly   •   V  Cameras   •   G  Docking guide'):'')
  if($('prompt').textContent!==prompt)$('prompt').textContent=prompt
 }
-startFrames(tick,context,$("vsync"),menu)
+startFrames(tick,context,$("vsync"),menu,()=>!!opening)
 // Wait for the flight deck to paint before starting the background transfer.
 requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(prepareArrival,220)))

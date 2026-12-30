@@ -2,8 +2,8 @@ import {shipModel,unpack} from '../render/packed.js'
 // Coordinates are metres, +Y dorsal and +Z forward.
 // Only decode the four indexed meshes and prepare the surface maps on the first screening.
 import {taper,depthGain,tunnelScale} from './nightRoute.js'
-import {alloy,hullMaps,primusDrives} from './nightPaint.js'
-import {T,V,pi,group,mesh,box,ring,mat,batch,canvas} from '../render/model.js'
+import {alloy,hullMaps,primusDrives,narnDrives} from './nightPaint.js'
+import {T,V,group,mesh} from '../render/model.js'
 
 function assemble(ships){
  return {geometry:ships.flatMap(s=>[s.near,s.far]),maps:hullMaps(),volumes:ships.map(s=>s.contains)}
@@ -60,7 +60,7 @@ function fragments(parent,source,material){
 }
 
 export function cruiser(scene,assets,narn){
- const root=group(scene),hull=group(root),fit=group(root),paint=alloy(narn,assets.maps)
+ const root=group(scene),hull=group(root),paint=alloy(narn,assets.maps)
  const n=narn?2:0
  const near=mesh(hull,assets.geometry[n],paint),far=mesh(hull,assets.geometry[n+1],paint)
  const inside=assets.volumes[narn?1:0],test=V()
@@ -86,65 +86,18 @@ export function cruiser(scene,assets,narn){
   return inside(test)
  }
  const split=narn?null:fragments(root,assets.geometry[0],paint)
- // Primus_standard already has hollow, rounded rectangular nozzles.
- // Keep the two pairs of flares on the planes of their separate lips.
- const jets=narn?[[0,37,-535],[-47,-44,-535],[47,-44,-535]]:
+ // Both prints include the metal bells. Their luminous surfaces are part
+ // of the hull shader, so they follow the same LOD and jump deformation.
+ const jets=narn?narnDrives:
   [-1,1].flatMap(s=>primusDrives.map(j=>[s*j.x,0,j.z,j.width]))
- const hot=new T.Color(0xffccf0)
- // The Narn drive ignites deep inside a fluted bell. The centre comes up
- // ahead of its walls, followed by broad, overlapping pink-white scatter.
- const aperture=narn?new T.MeshBasicMaterial({map:canvas(512,512,(c,w,h)=>{
-  const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2)
-  for(const [r,col] of [[0,'#ffffff'],[.35,'#fbeefa'],[.75,'#cda5bf'],[.93,'#815c70'],[1,'#291528']])g.addColorStop(r,col)
-  c.fillStyle=g;c.fillRect(0,0,w,h)
-  c.translate(256,256)
-  for(let j=0;j<48;j++){
-   c.rotate(pi/24);c.fillStyle=j%3?'#2b182416':'#ffecf133';c.fillRect(149,-3,106,6)
-  }
- })}):null
- // Plasma fills the *outer* mouth on ignition. The luminous surface
- // shares the nozzle plane and perspective, including its foreshortening.
- const plasma=narn?new T.MeshBasicMaterial({transparent:true,depthWrite:false,
-  map:canvas(256,256,c=>{
-   const g=c.createRadialGradient(128,128,0,128,128,128)
-   for(const [r,alpha] of [[0,1],[.76,.98],[.91,.91],[.96,.76],[1,0]])
-    g.addColorStop(r,'rgba(255,237,241,'+alpha+')')
-   c.fillStyle=g;c.fillRect(0,0,256,256)
-  })}):null
- const ribs=narn?new T.MeshBasicMaterial({transparent:true,depthWrite:false,
-  map:canvas(1024,128,c=>{
-   const g=c.createLinearGradient(0,0,0,128)
-   g.addColorStop(0,'#ffd9cfd9');g.addColorStop(.8,'#f7b59364');g.addColorStop(1,'#4b243000')
-   c.fillStyle=g
-   for(let x=0;x<1024;x+=32)c.fillRect(x+3,0,26,128)
-  })}):null
- if(narn)for(const [x,y,z] of jets){
-  const radius=25
-  for(let i=0;i<6;i++)ring(fit,i%2?0x48434a:0x221f29,x,y,z+i*2.1,radius*1.12,1.4)
-  const bell=group(fit,x,y,z-2)
-  const throat=mesh(bell,new T.CircleGeometry(radius,64),aperture)
-  throat.rotation.y=pi
-  mesh(bell,new T.CircleGeometry(29.6,64),plasma,0,0,-19.78).rotation.y=pi
-  mesh(bell,new T.CylinderGeometry(28.4,30,34,64,1,true),ribs,0,0,-1.6).rotation.x=-pi/2
-  const lining=mat(0x706371,{side:T.DoubleSide,metalness:.43,emissive:0x0b0507})
-  const wall=mesh(bell,new T.CylinderGeometry(radius,radius*1.13,18,64,1,true),lining,0,0,-9)
-  wall.rotation.x=pi/2
-  for(let j=0;j<32;j++){
-   const a=j*pi/16
-   box(bell,j%2?0x494451:0x817580,26.8*Math.cos(a),26.8*Math.sin(a),-9,.76,1.81,18,0,-.17,a)
-  }
-  ring(bell,0x332736,0,0,-18,28.2,1.3,64)
-  ring(bell,0x756167,0,0,-19,28.2,.54,64)
- }
  const lamps=[]
- if(narn)lamps.push(V(-47,-91.9,-321),V(47,-91.9,-321))
+ if(narn)lamps.push(V(-39.8,-74.2,-317),V(39.8,-74.2,-317))
  if(!narn){
   for(const d of [-1,1]){
    lamps.push(V(d*51.039,2.962,367.61),V(d*25.96,7.99,147.13))
    for(const h of [-1,1])lamps.push(V(d*74.797,h*65.19,-64.15))
   }
  }
- if(narn)batch(fit)
  root.name=narn?'G’Tok':'Primus'
  const track={id:narn?'gquan':'primus',label:narn?"NARN  /  G'TOK":'CENTAURI  /  PRIMUS',hostile:!narn,radius:narn?700:367.5,point:root.position,att:root.quaternion,velocity:V()}
  function locate(t,warp){
@@ -162,23 +115,12 @@ export function cruiser(scene,assets,narn){
   near.visible=fullDetail||dist<(narn?10400:8100)
   far.visible=!near.visible
   hull.visible=!broken
-  // The rear bells share the shader's projection at the engine plane.
-  const bellScale=narn?tunnelScale(warp+535):1
-  if(narn){
-   fit.scale.setScalar(bellScale)
-   fit.position.z=(warp+depthGain)*(1-bellScale)
-  }
-  fit.visible=!broken&&(narn?bellScale>.002:warp>1400)
-  paint.userData.u.burn.value=narn?0:T.MathUtils.smoothstep(t,221.95,223)
+  const {u}=paint.userData
+  u.burn.value=narn?0:T.MathUtils.smoothstep(t,221.95,223)
+  u.drive.value=broken?0:power
   const ignition=narn?T.MathUtils.smoothstep(power,.1,.85)*(1-T.MathUtils.smoothstep(t,145.4,146.3)):0
-  if(narn){
-   aperture.color.copy(hot).multiplyScalar(power*power*5.4+.006)
-   plasma.opacity=ignition
-   plasma.color.setRGB(1.27*power,.95*power,.83*power)
-   ribs.opacity=ignition*.76
-  }
-  else paint.userData.u.drive.value=broken?0:power
-  if(!root.visible||dist>96000||!fit.visible)return
+  if(narn)u.ignition.value=ignition
+  if(!root.visible||dist>96000||broken||(!narn&&warp<=1400))return
   // Limit optical diffusion to nearby stern views. The small lift
   // along a viewing ray must never bring an aft lamp through the hull.
   const aft=V(0,0,-1).applyQuaternion(root.quaternion)
@@ -186,6 +128,7 @@ export function cruiser(scene,assets,narn){
   const stern=narn?gain*(1-T.MathUtils.smoothstep(dist,1100,2000)):0
   for(const p of lamps){
    const f=narn?tunnelScale(warp-p.z):1
+   if(f<=.002)continue
    const q=p.clone().multiplyScalar(f)
    if(narn)q.z+=(warp+depthGain)*(1-f)
    root.localToWorld(q)
@@ -199,22 +142,22 @@ export function cruiser(scene,assets,narn){
   }
   if(power<.02)return
   for(const jet of jets){
-   const f=bellScale
-   const at=root.localToWorld(V(jet[0]*f,jet[1]*f,(jet[2]-(narn?3:.24))*f+(warp+depthGain)*(1-f)))
-   const size=(narn?25:jet[3])*f
+   const f=narn?tunnelScale(warp-jet[2]):1
+   if(f<=.002)continue
+   const at=root.localToWorld(V(jet[0]*f,jet[1]*f,(jet[2]-.24)*f+(warp+depthGain)*(1-f)))
+   const size=jet[3]*f
    if(narn){
-    const lip=at.clone().addScaledVector(aft,18*f)
     const transit=T.MathUtils.smoothstep(t,250.3,252.1)
     const light=power*(.11+.89*gain)*(1-.43*transit)*Math.sqrt(f)
     // Sample the diffusion along the lens ray, clear of the metal lip.
-    if(ignition>0)lip.lerp(camera.position,.095*ignition*stern)
-    fx.glow(lip,size*(2.8+power*2),0xffd9ef,(1.74-1.52*ignition)*light)
-    fx.glow(lip,size*(10+1.4*ignition),0xf6befa,light*(.71-.47*ignition))
-    if(ignition)fx.glow(lip,size*8.9,0xffd2b3,light*.15*ignition)
-    if(t>249)fx.glow(lip,size*6,0xe0f8ff,light*.91)
-    fx.glow(lip,size*24,0xbd93ff,light*(.32-.21*transit-.081*ignition))
+    if(ignition>0)at.lerp(camera.position,.095*ignition*stern)
+    fx.glow(at,size*(2.8+power*2),0xffd9ef,(1.74-1.52*ignition)*light)
+    fx.glow(at,size*(10+1.4*ignition),0xf6befa,light*(.71-.47*ignition))
+    if(ignition)fx.glow(at,size*8.9,0xffd2b3,light*.15*ignition)
+    if(t>249)fx.glow(at,size*6,0xe0f8ff,light*.91)
+    fx.glow(at,size*24,0xbd93ff,light*(.32-.21*transit-.081*ignition))
     if(f===1&&dist<2000){
-     const spill=lip.clone().addScaledVector(aft,28)
+     const spill=at.clone().addScaledVector(aft,28)
      if(ignition)spill.lerp(root.localToWorld(V(jet[0]*2,jet[1]*3,-510)),ignition)
      fx.light(spill,0xffc3db,136+162*ignition,power*(.29+.22*ignition))
     }
