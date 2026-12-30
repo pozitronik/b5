@@ -88,6 +88,6 @@ The standard build includes four ships adapted from [BadHaircut’s Cults3D rele
 | [Narn G’Quan](https://cults3d.com/en/3d-model/game/narn-g-quan) | Amras-Arfeiniel, X3 model | `gquan.bin` |
 | [Centauri Primus](https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut) | Fabio Passaro, high-resolution model | `primus.bin` |
 
-The standard build includes the English scene audio, speaker portraits and pilot ready-room inset from *The Fall of Night* (season 2, episode 22). The original performances, images and music belong to their respective rights holders. The source video stays outside the repository.
+Some scenes include original sounds and characters images from the Babylon 5 episodes. The original performances, images and music belong to their respective rights holders.
 
 The project's original code is offered under [the Unlicense](LICENSE). Models, artwork and other third-party material have separate terms. See [asset credits and modifications](web/ATTRIBUTION.txt) and the [Three.js license](web/vendor/three/LICENSE.txt), also available under **F1 → Credits and licenses**. Check individual asset permissions before redistribution.
