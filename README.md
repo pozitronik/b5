@@ -30,7 +30,7 @@ Click the view to steer. Press **Esc** to release the mouse, **F1** for controls
 Press **F2** and type to search across all four sections. **Enter** opens the first match. With the search field empty, **←** and **→** switch sections.
 
 - **Observation views** holds your fighter in place while you look around. Use **V** to return, or reopen **F2** and choose **Fly from this view** to move your fighter to a clear camera position. **New flight** resets the encounter. In **Civilian traffic**, **White Star** and **Minbari cruiser**, move with **WASD** and **Space/Ctrl**, look with the mouse or arrows and roll with **Q/E**. The camera follows the ship from your new angle. **B** cycles ferries or switches between visitors when both are present. Reselect the view to reset the camera.
-- **Historical battles** lets you replay *The Fall of Night*. Use **P** to pause, **←** and **→** to seek, **V** for a free camera and **J** to fly a Starfury. The historical outcome stays fixed.
+- **Historical battles** lets you replay *The Fall of Night*. Use **P** to pause, **←** and **→** to seek, **K** to toggle portraits, **M** to mute or unmute, **V** for a free camera and **J** to fly a Starfury. The historical outcome stays fixed.
 - **Battle simulation** lets you defend Babylon 5 against raiders or escort the convoy. Start as a spectator or pilot. **J** takes control during the fight, **Y** selects the nearest raider and **Z** or the left mouse button fires. **End simulation** ends the encounter without resetting the flight.
 - **Station control** sets the alert level, deploys or retracts batteries and dispatches a six-fighter patrol at the next safe launch angle. From C&C, port, defence grid and Cobra views, **F3** opens these controls directly. Red alert automatically deploys the grid, sends a patrol and seals the port once the lane is clear.
 
@@ -88,6 +88,6 @@ The standard build includes four ships adapted from [BadHaircut’s Cults3D rele
 | [Narn G’Quan](https://cults3d.com/en/3d-model/game/narn-g-quan) | Amras-Arfeiniel, X3 model | `gquan.bin` |
 | [Centauri Primus](https://cults3d.com/en/3d-model/game/centauri-primus-battleship-badhaircut) | Fabio Passaro, high-resolution model | `primus.bin` |
 
-The episode audio and radio portraits remain optional local assets.
+The standard build includes the English scene audio, speaker portraits and pilot ready-room inset from *The Fall of Night* (season 2, episode 22). The original performances, images and music belong to their respective rights holders. The source video stays outside the repository.
 
 The project's original code is offered under [the Unlicense](LICENSE). Models, artwork and other third-party material have separate terms. See [asset credits and modifications](web/ATTRIBUTION.txt) and the [Three.js license](web/vendor/three/LICENSE.txt), also available under **F1 → Credits and licenses**. Check individual asset permissions before redistribution.

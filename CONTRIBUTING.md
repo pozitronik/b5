@@ -55,16 +55,16 @@ Each asset has a path relative to `web/assets/` and an entry in [catalog.json](w
 | Directory | Contents | Behavior when absent |
 | --- | --- | --- |
 | `models/` | GLB geometry, compressed hulls and collision data | Procedural meshes and simplified collision shapes |
-| `textures/` | Starfury and Agamemnon maps, title artwork, optional radio images | Neutral maps, vector title and hidden radio panels |
-| `sounds/` | Optional mixed scene audio and radio timing data | The simulation clock drives silent playback |
+| `textures/` | Starfury and Agamemnon maps, title artwork, speaker portraits and ready-room images | Neutral maps, vector title and hidden radio panels |
+| `sounds/` | English scene mix and radio timing data | The simulation clock drives silent playback |
 | `music/` | Reserved for independent tracks | The current scene uses only the score in the mixed track |
 
 1. For third-party work add the creator, original URL, license or permission, and your modifications to [the credits](web/ATTRIBUTION.txt). Use the exact heading as the catalog key. Use `Original` only for work created by this project. The packager rejects uncatalogued files, duplicate paths and missing credit headings.
-2. Keep references, raw meshes, scans, footage and unpublished material in `private/`. To test an optional resource, put it under `private/assets/` at its catalog path. For example, `private/assets/sounds/night.mp3` enables the local battle soundtrack. `python start.py` and `python -m tools.build local` consult this folder when a repository asset is absent. The release builder reads only `web/assets/`.
+2. Keep references, raw meshes, scans, source footage and unpublished material in `private/`. To test an optional resource, put it under `private/assets/` at its catalog path. `python start.py` and `python -m tools.build local` consult this folder when a repository asset is absent. The release builder reads only `web/assets/`.
 3. Once distribution terms are settled, copy approved resources to the same relative paths under `web/assets/`. Confirm the credits and review the staged files. Keep `dist/`, `tmp/` and local settings out of commits.
 4. Preserve the relative texture URIs in each GLB. The launcher and packager reconstruct self-contained GLBs from those maps in memory. For missing maps they generate one neutral pixel of the appropriate type. Model and collision files are independent, so one missing ship leaves the others intact.
 
-The optional exporters in `tools/assets/` need their original inputs. `python -m tools.assets.prints --station-only` prepares the station bow. Running `python -m tools.assets.battle` without `--geometry-only` also converts the supplied mix with FFmpeg into `private/assets/sounds/`. `python -m tools.assets.comms` derives the two radio image sheets and their cues. These commands overwrite prepared files. They are unnecessary for normal builds.
+The optional exporters in `tools/assets/` need their original inputs. `python -m tools.assets.prints --station-only` prepares the station bow. Running `python -m tools.assets.battle` without `--geometry-only` also converts the English mix from `private/refs/S02E22.mp4` into `web/assets/sounds/night.mp3` with FFmpeg. `python -m tools.assets.comms` reads the same excerpt and writes the two WebP sheets to `web/assets/textures/` and `night-signals.json` to `web/assets/sounds/`. These commands overwrite prepared files. Normal builds use the existing assets.
 
 ## Run checks
 
@@ -87,7 +87,7 @@ Set `B5_CI_WEBGL=1` to reproduce the GitHub Actions settings for the offline, pr
 
 After building, run `python -m tests.opening` on a GPU to measure the four opening shots. Use `--height 2160` for 4K or `--file path/to/build.html` to compare builds on the same machine. The probe reports frame intervals and new WebGL resources, and flags shader creation during the Starfury flyby. Frame times depend on the hardware and display refresh rate.
 
-With the full optional battle resources, run `python -m tests.battle --frames` for the timeline checks. After `python -m tools.build local` run `python -m tests.battle --offline` to test the full standalone using Edge.
+Run `python -m tests.battle --frames` for the timeline checks with the repository assets. After `python -m tools.build all` run `python -m tests.battle --offline` to test sound, portrait timing and playback in the standard standalone using Edge.
 
 ## GitHub Pages and merge checks
 

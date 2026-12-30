@@ -10,8 +10,8 @@ The Unlicense in the repository covers the project's own code. It does
 not grant rights in third-party content. The following credits describe
 the sources, changes and known terms for individual contributions.
 The asset catalog links these entries to models, textures and audio.
-Optional entries also document local editions. Absent assets use the
-project's procedural geometry, neutral textures or silent playback.
+Absent assets use the project's procedural geometry, neutral textures
+or silent playback.
 
 Babylon 5 Starfury SA-23E
 Model and textures by RedFox (https://sketchfab.com/RedFox20)
@@ -98,17 +98,21 @@ and breakup animation. Paint and lighting references include The Fall of
 Night and renders by Corvin Lee Hiller. CC BY-NC-SA.
 
 The Fall of Night (2259)
-The episode mix, radio images and cue data are optional local resources.
 Babylon 5, season 2 episode 22 (1995). Written by J. Michael Straczynski,
 directed by Janet Greek. Music by Christopher Franke. Babylonian Productions
 and Warner Bros. Television. The episode extract provides the shot timings
 and English audio. Episode credits
 https://www.midwinter.com/lurk/credits/044.html
-The audio is a stereo conversion of the supplied mix, including dialogue,
-sound effects and music. The simulator renders the space action in 3D.
-The optional radio screens use the same supplied episode, including
-the pilots gathering at frames 1174–1306 and Sheridan's reactions
-at 4638–4665 and 6402–6433. The WebP sheets follow the episode clock.
+The simulator renders the space action in 3D. The standard build uses
+four files prepared from the supplied excerpt of the episode.
+  sounds/night.mp3 is a 48 kHz stereo conversion of the English mix
+  with dialogue, effects and Christopher Franke's score.
+  textures/night-comms.webp contains cropped speaker portraits and
+  reaction shots, including Sheridan at frames 4638–4665 and 6402–6433.
+  textures/night-scramble.webp contains the pilot ready-room inset
+  from frames 1174–1306.
+  sounds/night-signals.json provides timing, pose and audio level data
+  for the radio displays and ready-room sequence.
 The historical Starfuries carry a new procedural pilot model based on the
 helmet and suit visible in the episode. Their unmarked grey wing paint,
 wear variations and removal of the two monitors in the pilot's space

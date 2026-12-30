@@ -14,15 +14,15 @@ frames='--frames' in sys.argv
 folder=Path('tmp/battle')
 folder.mkdir(parents=True,exist_ok=True)
 if offline:
-    movie=Path('dist/local/Babylon5-2262.html')
+    movie=Path('dist/Babylon5-2262.html')
     if not movie.is_file():
-        raise SystemExit("Build the local edition with python -m tools.build local first.")
+        raise SystemExit("Build the standalone with python -m tools.build offline first.")
     url=movie.resolve().as_uri()
 else:
-    server=create_server(0)
+    server=create_server(0,public=True)
     if not server.episode:
         server.server_close()
-        raise SystemExit("The historical battle test needs all optional battle assets.")
+        raise SystemExit("The historical battle test needs both cruisers, the audio, image sheets and cues.")
     Thread(target=server.serve_forever,daemon=True).start()
     url='http://127.0.0.1:%d/'%server.server_port
 with sync_playwright() as pw:

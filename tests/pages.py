@@ -92,6 +92,14 @@ def smoke(url, stubs=False):
             page.click("#nightAction")
             page.wait_for_function("!nightBar.hidden && +nightSeek.value > 194.8")
             assert page.locator("#nightAudio").is_disabled() == ("sounds/night.mp3" not in expected)
+            assert page.locator("#nightAudio").inner_text() != "Retry audio"
+            sheets = {"nightFaces": "textures/night-comms.webp", "nightScramble": "textures/night-scramble.webp"}
+            cues = "sounds/night-signals.json" in expected
+            for image, asset in sheets.items():
+                if cues and asset in expected:
+                    page.wait_for_function("id => document.getElementById(id).naturalWidth > 0", arg=image)
+            has_portraits = cues and any(asset in expected for asset in sheets.values())
+            assert page.locator("#nightComms").is_enabled() == has_portraits
             page.keyboard.press("Escape")
             page.wait_for_selector("#nightBar", state="hidden")
             if stubs:

@@ -48,7 +48,7 @@ folder.mkdir(exist_ok=True,parents=True)
 server=create_server(0)
 if not server.episode:
     server.server_close()
-    raise SystemExit("The local renderer needs all optional battle assets.")
+    raise SystemExit("The renderer needs both cruisers, the audio, image sheets and cues.")
 if not Path('private/refs/S02E22-shots.json').is_file():
     server.server_close()
     raise SystemExit("The local renderer needs private/refs/S02E22-shots.json.")

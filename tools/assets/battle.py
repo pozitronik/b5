@@ -25,7 +25,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--geometry-only',action='store_true',help='Leave the existing episode sound untouched')
     args=parser.parse_args()
-    root=Path('private/assets')
+    root=Path('web/assets')
     for name,encode in [('primus',centauri),('gquan',narn)]:
         data=io.BytesIO()
         encode(data)
